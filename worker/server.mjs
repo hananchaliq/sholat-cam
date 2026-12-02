@@ -120,8 +120,13 @@ async function submitToGoogleForm(payload) {
 
     if (jenisIbadah) await selectRadioOption(page, jenisIbadah)
 
-    const addFileBtn = page.getByRole('button', { name: /Add file|Tambahkan file/i }).first()
-    await addFileBtn.click()
+    const addFileBtn = page
+      .locator(
+        '[role="button"]:has-text("Add File"), [role="button"]:has-text("Add file"), [role="button"]:has-text("Tambahkan file"), [aria-label*="Add file" i], [aria-label*="Tambahkan file" i]'
+      )
+      .first()
+    await addFileBtn.scrollIntoViewIfNeeded()
+    await addFileBtn.click({ timeout: 15000 })
 
     const pickerFrame = page.frameLocator('iframe[src*="docs.google.com/picker"]')
     const fileInput = pickerFrame.locator('input[type="file"]').first()
@@ -197,9 +202,12 @@ const server = http.createServer(async (req, res) => {
           jobs.set(jobId, { status: 'done', ...result })
         })
         .catch((err) => {
+          const rawMsg =
+            err instanceof Error ? err.message : 'Gagal mengirim ke Google Form'
+          const cleanMsg = rawMsg.replace(/\x1b\[[0-9;]*m/g, '')
           jobs.set(jobId, {
             status: 'error',
-            error: err instanceof Error ? err.message : 'Gagal mengirim ke Google Form',
+            error: cleanMsg,
           })
         })
 
