@@ -139,8 +139,13 @@ async function submitToGoogleForm(payload) {
       return { ok: true, dryRun: true, submittedAt: new Date().toISOString() }
     }
 
-    const submitBtn = page.getByRole('button', { name: /Submit|Kirim/i }).first()
-    await submitBtn.click()
+    const submitBtn = page
+      .locator(
+        'div[jsname="M2UYVd"][role="button"], [role="button"]:has-text("Submit"), [role="button"]:has-text("Kirim")'
+      )
+      .first()
+    await submitBtn.scrollIntoViewIfNeeded()
+    await submitBtn.click({ timeout: 15000 })
 
     await page.waitForSelector('text=/recorded|dicatat|tanggapan Anda/i', {
       timeout: 20000,
