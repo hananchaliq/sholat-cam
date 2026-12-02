@@ -161,6 +161,7 @@ export function SubmissionSheet({
       const endpoint = `${workerConfig.workerUrl.trim().replace(/\/+$/, '')}/submit`
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
+        'bypass-tunnel-reminder': 'true',
       }
       if (workerConfig.workerSecret.trim()) {
         headers.Authorization = `Bearer ${workerConfig.workerSecret.trim()}`
