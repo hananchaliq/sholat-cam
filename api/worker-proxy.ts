@@ -28,6 +28,37 @@ export default async function handler(
   req: IncomingMessage,
   res: ServerResponse
 ) {
+  // Handle GET status polling: /api/worker-proxy?workerUrl=...&jobId=...
+  if (req.method === 'GET') {
+    const reqUrl = new URL(req.url || '/', 'http://localhost')
+    const workerUrl = reqUrl.searchParams.get('workerUrl')?.trim() || ''
+    const jobId = reqUrl.searchParams.get('jobId')?.trim() || ''
+
+    if (!workerUrl.startsWith('https://') || !jobId) {
+      sendJson(res, 400, { error: 'workerUrl dan jobId wajib diisi' })
+      return
+    }
+
+    try {
+      const upstream = await fetch(
+        `${workerUrl.replace(/\/+$/, '')}/status/${encodeURIComponent(jobId)}`,
+        {
+          headers: {
+            'User-Agent': 'SholatCam-Worker-Proxy/1.0',
+            'bypass-tunnel-reminder': 'true',
+          },
+        }
+      )
+      const data = await upstream.json().catch(() => ({}))
+      sendJson(res, upstream.status, data)
+    } catch (err) {
+      sendJson(res, 502, {
+        error: err instanceof Error ? err.message : 'Gagal cek status Worker',
+      })
+    }
+    return
+  }
+
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' })
     return

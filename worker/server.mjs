@@ -130,6 +130,10 @@ async function submitToGoogleForm(payload) {
 
     await page.waitForTimeout(4500)
 
+    if (payload.dryRun) {
+      return { ok: true, dryRun: true, submittedAt: new Date().toISOString() }
+    }
+
     const submitBtn = page.getByRole('button', { name: /Submit|Kirim/i }).first()
     await submitBtn.click()
 

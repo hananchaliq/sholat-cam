@@ -159,7 +159,7 @@ export function SubmissionSheet({
     setAutoStatus(null)
     try {
       const cleanUrl = workerConfig.workerUrl.trim().replace(/\/+$/, '')
-      const needsLocaltunnelProxy = cleanUrl.includes('.loca.lt')
+      const useVercelProxy = cleanUrl.startsWith('https://')
 
       const payload = {
         namaSiswa: profile.namaSiswa.trim(),
@@ -172,7 +172,7 @@ export function SubmissionSheet({
         fileName: photo.fileName,
       }
 
-      const res = needsLocaltunnelProxy
+      const res = useVercelProxy
         ? await fetch('/api/worker-proxy', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -199,11 +199,14 @@ export function SubmissionSheet({
       }
 
       // If worker returned an async jobId, poll /status/:jobId until done
-      if (data.jobId && !needsLocaltunnelProxy) {
+      if (data.jobId) {
         let finished = false
         for (let attempt = 0; attempt < 40; attempt++) {
           await new Promise((r) => window.setTimeout(r, 1500))
-          const statusRes = await fetch(`${cleanUrl}/status/${data.jobId}`)
+          const statusUrl = useVercelProxy
+            ? `/api/worker-proxy?workerUrl=${encodeURIComponent(cleanUrl)}&jobId=${encodeURIComponent(data.jobId)}`
+            : `${cleanUrl}/status/${data.jobId}`
+          const statusRes = await fetch(statusUrl)
           const statusData = await statusRes.json().catch(() => ({}))
           if (statusData.status === 'done') {
             finished = true
