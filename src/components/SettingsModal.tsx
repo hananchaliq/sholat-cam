@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { X, Link2, Smartphone, Palette } from 'lucide-react'
-import type { FormEntryMapping, StudentProfile } from '../types/ibadah'
+import { X, Link2, Smartphone, Palette, Bot } from 'lucide-react'
+import type { FormEntryMapping, StudentProfile, WorkerConfig } from '../types/ibadah'
 import { extractEntryIdsFromUrl } from '../lib/googleFormHelper'
 import { THEMES, type ThemeId } from '../lib/themes'
 import { springs } from '../lib/motionTokens'
@@ -15,6 +15,8 @@ interface SettingsModalProps {
   onChangeMapping: (next: FormEntryMapping) => void
   theme: ThemeId
   onChangeTheme: (next: ThemeId) => void
+  workerConfig: WorkerConfig
+  onChangeWorkerConfig: (next: WorkerConfig) => void
 }
 
 export function SettingsModal({
@@ -26,6 +28,8 @@ export function SettingsModal({
   onChangeMapping,
   theme,
   onChangeTheme,
+  workerConfig,
+  onChangeWorkerConfig,
 }: SettingsModalProps) {
   const [pasteUrl, setPasteUrl] = useState('')
   const [parseMessage, setParseMessage] = useState<string | null>(null)
@@ -200,6 +204,43 @@ export function SettingsModal({
                     </label>
                   ))}
                 </div>
+              </div>
+
+              {/* Auto-Submit Worker (Playwright) */}
+              <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
+                  <Bot className="h-4 w-4" />
+                  <span>1-Klik Kirim Otomatis (Worker)</span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  Jalankan folder <code>worker/</code> gratis di PC/VPS untuk
+                  mengirim langsung ke Google Form di belakang layar tanpa buka
+                  halaman form.
+                </p>
+                <input
+                  type="url"
+                  value={workerConfig.workerUrl}
+                  onChange={(e) =>
+                    onChangeWorkerConfig({
+                      ...workerConfig,
+                      workerUrl: e.target.value,
+                    })
+                  }
+                  placeholder="http://localhost:8787 atau URL tunnel"
+                  className="font-mono-nums min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                />
+                <input
+                  type="password"
+                  value={workerConfig.workerSecret}
+                  onChange={(e) =>
+                    onChangeWorkerConfig({
+                      ...workerConfig,
+                      workerSecret: e.target.value,
+                    })
+                  }
+                  placeholder="Worker Secret (opsional)"
+                  className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                />
               </div>
 
               {/* iPhone PWA Install Guide */}

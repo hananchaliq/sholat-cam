@@ -1,0 +1,13 @@
+{
+  "name": "sholat-cam-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "login": "node login.mjs",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.50.0"
+  }
+}

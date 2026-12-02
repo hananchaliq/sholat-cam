@@ -49,6 +49,11 @@ export interface FormEntryMapping {
   jenisIbadah: string
 }
 
+export interface WorkerConfig {
+  workerUrl: string
+  workerSecret: string
+}
+
 export interface ProcessedPhoto {
   blob: Blob
   dataUrl: string

@@ -14,8 +14,10 @@ import {
 import {
   loadFormMapping,
   loadProfile,
+  loadWorkerConfig,
   saveFormMapping,
   saveProfile,
+  saveWorkerConfig,
 } from './lib/storage'
 import {
   THEMES,
@@ -31,6 +33,7 @@ import type {
   PrayerType,
   ProcessedPhoto,
   StudentProfile,
+  WorkerConfig,
 } from './types/ibadah'
 
 interface BeforeInstallPromptEvent extends Event {
@@ -45,6 +48,9 @@ export function App() {
 
   const [profile, setProfile] = useState<StudentProfile>(() => loadProfile())
   const [mapping, setMapping] = useState<FormEntryMapping>(() => loadFormMapping())
+  const [workerConfig, setWorkerConfig] = useState<WorkerConfig>(() =>
+    loadWorkerConfig()
+  )
 
   const [batchItems, setBatchItems] = useState<BatchPhotoItem[]>([])
   const [activeBatchId, setActiveBatchId] = useState<string | null>(null)
@@ -99,6 +105,11 @@ export function App() {
   const handleUpdateMapping = (next: FormEntryMapping) => {
     setMapping(next)
     saveFormMapping(next)
+  }
+
+  const handleUpdateWorkerConfig = (next: WorkerConfig) => {
+    setWorkerConfig(next)
+    saveWorkerConfig(next)
   }
 
   const handleCameraCaptured = (processed: ProcessedPhoto) => {
@@ -273,6 +284,7 @@ export function App() {
                   activeBatchId={activeBatchId}
                   isSentInBatch={Boolean(activeBatchItem?.sent)}
                   onMarkBatchSent={handleMarkBatchSent}
+                  workerConfig={workerConfig}
                 />
               </motion.div>
             )}
@@ -288,6 +300,8 @@ export function App() {
           onChangeMapping={handleUpdateMapping}
           theme={theme}
           onChangeTheme={handleChangeTheme}
+          workerConfig={workerConfig}
+          onChangeWorkerConfig={handleUpdateWorkerConfig}
         />
       </div>
     </MotionConfig>

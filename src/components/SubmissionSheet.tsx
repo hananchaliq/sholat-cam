@@ -9,6 +9,8 @@ import {
   Sparkles,
   Camera,
   CheckCircle2,
+  Send,
+  RefreshCw,
 } from 'lucide-react'
 import {
   JENIS_KELAMIN_OPTIONS,
@@ -18,6 +20,7 @@ import {
   type PrayerType,
   type ProcessedPhoto,
   type StudentProfile,
+  type WorkerConfig,
 } from '../types/ibadah'
 import {
   buildGoogleFormUrl,
@@ -42,6 +45,7 @@ interface SubmissionSheetProps {
   activeBatchId: string | null
   isSentInBatch: boolean
   onMarkBatchSent: (id: string) => void
+  workerConfig: WorkerConfig
 }
 
 export function SubmissionSheet({
@@ -61,9 +65,15 @@ export function SubmissionSheet({
   activeBatchId,
   isSentInBatch,
   onMarkBatchSent,
+  workerConfig,
 }: SubmissionSheetProps) {
   const [copied, setCopied] = useState(false)
   const [photoSaved, setPhotoSaved] = useState(false)
+  const [autoSubmitting, setAutoSubmitting] = useState(false)
+  const [autoStatus, setAutoStatus] = useState<{
+    type: 'success' | 'error'
+    message: string
+  } | null>(null)
 
   if (!photo) {
     return (
@@ -131,6 +141,67 @@ export function SubmissionSheet({
     await navigator.clipboard.writeText(summary)
     setCopied(true)
     window.setTimeout(() => setCopied(false), 2000)
+  }
+
+  const hasWorker = workerConfig.workerUrl.trim().length > 0
+
+  const handleAutoSubmit = async () => {
+    if (!hasWorker || autoSubmitting) return
+    if (!profile.namaSiswa.trim()) {
+      setAutoStatus({
+        type: 'error',
+        message: 'Isi Nama Siswa terlebih dahulu sebelum kirim otomatis.',
+      })
+      return
+    }
+
+    setAutoSubmitting(true)
+    setAutoStatus(null)
+    try {
+      const endpoint = `${workerConfig.workerUrl.trim().replace(/\/+$/, '')}/submit`
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      }
+      if (workerConfig.workerSecret.trim()) {
+        headers.Authorization = `Bearer ${workerConfig.workerSecret.trim()}`
+      }
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          namaSiswa: profile.namaSiswa.trim(),
+          kelas: profile.kelas,
+          jenisKelamin: profile.jenisKelamin,
+          tanggal,
+          waktu,
+          jenisIbadah,
+          photoBase64: photo.dataUrl,
+          fileName: photo.fileName,
+        }),
+      })
+
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.error || `Gagal kirim (${res.status})`)
+      }
+
+      if (activeBatchId) onMarkBatchSent(activeBatchId)
+      setAutoStatus({
+        type: 'success',
+        message: 'Berhasil dikirim otomatis ke Google Form!',
+      })
+    } catch (err) {
+      setAutoStatus({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Tidak dapat terhubung ke Worker Auto-Submit.',
+      })
+    } finally {
+      setAutoSubmitting(false)
+    }
   }
 
   return (
@@ -296,6 +367,41 @@ export function SubmissionSheet({
 
       {/* Final Actions */}
       <div className="flex flex-col gap-2">
+        {hasWorker && (
+          <motion.button
+            type="button"
+            disabled={autoSubmitting}
+            onClick={() => void handleAutoSubmit()}
+            whileTap={{ scale: motionTokens.scale.press }}
+            transition={springs.snappy}
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-lg disabled:opacity-60"
+          >
+            {autoSubmitting ? (
+              <RefreshCw className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+            <span>
+              {autoSubmitting
+                ? 'Mengirim ke Google Form...'
+                : 'Kirim Otomatis Sekarang'}
+            </span>
+          </motion.button>
+        )}
+
+        {autoStatus && (
+          <div
+            role="status"
+            className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+              autoStatus.type === 'success'
+                ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'border-amber-400/40 bg-amber-400/10 text-amber-400'
+            }`}
+          >
+            {autoStatus.message}
+          </div>
+        )}
+
         <motion.a
           href={prefilledUrl}
           target="_blank"
@@ -305,7 +411,11 @@ export function SubmissionSheet({
           }}
           whileTap={{ scale: motionTokens.scale.press }}
           transition={springs.snappy}
-          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-lg"
+          className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold ${
+            hasWorker
+              ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+              : 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-lg'
+          }`}
         >
           <ExternalLink className="h-4 w-4" />
           <span>

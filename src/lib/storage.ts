@@ -1,7 +1,8 @@
-import type { FormEntryMapping, StudentProfile } from '../types/ibadah'
+import type { FormEntryMapping, StudentProfile, WorkerConfig } from '../types/ibadah'
 
 const PROFILE_KEY = 'sholatcam_profile_v1'
 const MAPPING_KEY = 'sholatcam_form_mapping_v1'
+const WORKER_KEY = 'sholatcam_worker_v1'
 
 export const DEFAULT_PROFILE: StudentProfile = {
   namaSiswa: '',
@@ -45,4 +46,23 @@ export function loadFormMapping(): FormEntryMapping {
 
 export function saveFormMapping(mapping: FormEntryMapping): void {
   localStorage.setItem(MAPPING_KEY, JSON.stringify(mapping))
+}
+
+export const DEFAULT_WORKER: WorkerConfig = {
+  workerUrl: '',
+  workerSecret: '',
+}
+
+export function loadWorkerConfig(): WorkerConfig {
+  try {
+    const raw = localStorage.getItem(WORKER_KEY)
+    if (!raw) return DEFAULT_WORKER
+    return { ...DEFAULT_WORKER, ...JSON.parse(raw) }
+  } catch {
+    return DEFAULT_WORKER
+  }
+}
+
+export function saveWorkerConfig(config: WorkerConfig): void {
+  localStorage.setItem(WORKER_KEY, JSON.stringify(config))
 }
