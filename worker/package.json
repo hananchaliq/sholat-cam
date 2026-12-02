@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "login": "node login.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "tunnel": "npx --yes cloudflared tunnel --url http://localhost:8787"
   },
   "dependencies": {
     "playwright": "^1.50.0"

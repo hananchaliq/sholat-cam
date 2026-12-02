@@ -158,29 +158,40 @@ export function SubmissionSheet({
     setAutoSubmitting(true)
     setAutoStatus(null)
     try {
-      const endpoint = `${workerConfig.workerUrl.trim().replace(/\/+$/, '')}/submit`
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'bypass-tunnel-reminder': 'true',
-      }
-      if (workerConfig.workerSecret.trim()) {
-        headers.Authorization = `Bearer ${workerConfig.workerSecret.trim()}`
+      const cleanUrl = workerConfig.workerUrl.trim().replace(/\/+$/, '')
+      const isHttpsRemote = cleanUrl.startsWith('https://')
+
+      const payload = {
+        namaSiswa: profile.namaSiswa.trim(),
+        kelas: profile.kelas,
+        jenisKelamin: profile.jenisKelamin,
+        tanggal,
+        waktu,
+        jenisIbadah,
+        photoBase64: photo.dataUrl,
+        fileName: photo.fileName,
       }
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          namaSiswa: profile.namaSiswa.trim(),
-          kelas: profile.kelas,
-          jenisKelamin: profile.jenisKelamin,
-          tanggal,
-          waktu,
-          jenisIbadah,
-          photoBase64: photo.dataUrl,
-          fileName: photo.fileName,
-        }),
-      })
+      const res = isHttpsRemote
+        ? await fetch('/api/worker-proxy', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              workerUrl: cleanUrl,
+              workerSecret: workerConfig.workerSecret.trim(),
+              payload,
+            }),
+          })
+        : await fetch(`${cleanUrl}/submit`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(workerConfig.workerSecret.trim()
+                ? { Authorization: `Bearer ${workerConfig.workerSecret.trim()}` }
+                : {}),
+            },
+            body: JSON.stringify(payload),
+          })
 
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
