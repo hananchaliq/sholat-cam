@@ -159,7 +159,7 @@ export function SubmissionSheet({
     setAutoStatus(null)
     try {
       const cleanUrl = workerConfig.workerUrl.trim().replace(/\/+$/, '')
-      const isHttpsRemote = cleanUrl.startsWith('https://')
+      const needsLocaltunnelProxy = cleanUrl.includes('.loca.lt')
 
       const payload = {
         namaSiswa: profile.namaSiswa.trim(),
@@ -172,7 +172,7 @@ export function SubmissionSheet({
         fileName: photo.fileName,
       }
 
-      const res = isHttpsRemote
+      const res = needsLocaltunnelProxy
         ? await fetch('/api/worker-proxy', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
