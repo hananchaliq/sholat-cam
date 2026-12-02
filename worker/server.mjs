@@ -128,12 +128,20 @@ async function submitToGoogleForm(payload) {
     await addFileBtn.scrollIntoViewIfNeeded()
     await addFileBtn.click({ timeout: 15000 })
 
+    const pickerIframe = page.locator('iframe[src*="docs.google.com/picker"]').first()
     const pickerFrame = page.frameLocator('iframe[src*="docs.google.com/picker"]')
     const fileInput = pickerFrame.locator('input[type="file"]').first()
     await fileInput.waitFor({ state: 'attached', timeout: 15000 })
     await fileInput.setInputFiles(tmpFile)
 
-    await page.waitForTimeout(4500)
+    // Wait for Google Picker upload to complete and modal/backdrop to close
+    await pickerIframe.waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {})
+    await page
+      .locator('div.fFW7wc')
+      .first()
+      .waitFor({ state: 'hidden', timeout: 15000 })
+      .catch(() => {})
+    await page.waitForTimeout(800)
 
     if (payload.dryRun) {
       return { ok: true, dryRun: true, submittedAt: new Date().toISOString() }
