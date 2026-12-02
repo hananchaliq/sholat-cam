@@ -159,7 +159,7 @@ export function SubmissionSheet({
     setAutoStatus(null)
     try {
       const cleanUrl = workerConfig.workerUrl.trim().replace(/\/+$/, '')
-      const useVercelProxy = cleanUrl.startsWith('https://')
+      const useVercelProxy = cleanUrl.includes('.loca.lt')
 
       const payload = {
         namaSiswa: profile.namaSiswa.trim(),
