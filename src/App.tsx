@@ -1,0 +1,232 @@
+import { useEffect, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { Settings, Download } from 'lucide-react'
+import { ModeTabs, type AppMode } from './components/ModeTabs'
+import { CameraViewfinder } from './components/CameraViewfinder'
+import { GalleryPicker } from './components/GalleryPicker'
+import { SubmissionSheet } from './components/SubmissionSheet'
+import { SettingsModal } from './components/SettingsModal'
+import {
+  detectPrayerType,
+  formatDateInput,
+  formatTimeInput,
+} from './lib/prayerDetector'
+import {
+  loadFormMapping,
+  loadProfile,
+  saveFormMapping,
+  saveProfile,
+} from './lib/storage'
+import { panelVariants, springs } from './lib/motionTokens'
+import type {
+  FormEntryMapping,
+  PrayerType,
+  ProcessedPhoto,
+  StudentProfile,
+} from './types/ibadah'
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+export function App() {
+  const [mode, setMode] = useState<AppMode>('camera')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  const [profile, setProfile] = useState<StudentProfile>(() => loadProfile())
+  const [mapping, setMapping] = useState<FormEntryMapping>(() => loadFormMapping())
+
+  const [photo, setPhoto] = useState<ProcessedPhoto | null>(null)
+  const [hasExifDate, setHasExifDate] = useState<boolean | null>(null)
+
+  const initialDate = new Date()
+  const initialDetection = detectPrayerType(initialDate)
+
+  const [tanggal, setTanggal] = useState(() => formatDateInput(initialDate))
+  const [waktu, setWaktu] = useState(() => formatTimeInput(initialDate))
+  const [jenisIbadah, setJenisIbadah] = useState<PrayerType>(
+    initialDetection.prayer
+  )
+  const [detectionReason, setDetectionReason] = useState(
+    initialDetection.reason
+  )
+
+  const [installPrompt, setInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null)
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault()
+      setInstallPrompt(e as BeforeInstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  const handleUpdateProfile = (next: StudentProfile) => {
+    setProfile(next)
+    saveProfile(next)
+  }
+
+  const handleUpdateMapping = (next: FormEntryMapping) => {
+    setMapping(next)
+    saveFormMapping(next)
+  }
+
+  const handlePhotoReady = (
+    processed: ProcessedPhoto,
+    exifMeta?: { hasExifDate: boolean }
+  ) => {
+    const detected = detectPrayerType(processed.capturedAt)
+    setPhoto(processed)
+    setHasExifDate(exifMeta ? exifMeta.hasExifDate : null)
+    setTanggal(formatDateInput(processed.capturedAt))
+    setWaktu(formatTimeInput(processed.capturedAt))
+    setJenisIbadah(detected.prayer)
+    setDetectionReason(detected.reason)
+    setMode('submit')
+  }
+
+  const handleTimeManualChange = (nextTime: string) => {
+    setWaktu(nextTime)
+    const [hh, mm] = nextTime.split(':').map(Number)
+    if (!Number.isNaN(hh) && !Number.isNaN(mm)) {
+      const [y, m, d] = tanggal.split('-').map(Number)
+      const parsed = new Date(y || 2026, (m || 1) - 1, d || 1, hh, mm)
+      const detected = detectPrayerType(parsed)
+      setJenisIbadah(detected.prayer)
+      setDetectionReason(detected.reason)
+    }
+  }
+
+  const handleInstallClick = async () => {
+    if (!installPrompt) {
+      setSettingsOpen(true)
+      return
+    }
+    await installPrompt.prompt()
+    await installPrompt.userChoice
+    setInstallPrompt(null)
+  }
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="safe-top safe-bottom mx-auto flex min-h-dvh w-full max-w-md flex-col gap-3 px-4 py-3">
+        {/* Compact Header */}
+        <header className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-base font-bold tracking-tight text-[#F4F7F5]">
+              SholatCam
+            </h1>
+            <p className="truncate text-[11px] text-[#9BA8A2]">
+              {profile.namaSiswa
+                ? `${profile.namaSiswa}${profile.kelas ? ` · ${profile.kelas}` : ''}`
+                : 'Dokumentasi Ibadah & Google Form'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={() => void handleInstallClick()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-400/15 px-3 text-xs font-semibold text-emerald-300"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Install</span>
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Buka pengaturan"
+              onClick={() => setSettingsOpen(true)}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[#121816] text-[#9BA8A2] transition-colors hover:text-[#F4F7F5]"
+            >
+              <Settings className="h-5 w-5" />
+            </button>
+          </div>
+        </header>
+
+        {/* Mode Switcher */}
+        <ModeTabs mode={mode} onChange={setMode} hasPhoto={Boolean(photo)} />
+
+        {/* Active Workspace */}
+        <main className="flex-1">
+          <AnimatePresence mode="wait">
+            {mode === 'camera' && (
+              <motion.div
+                key="mode-camera"
+                variants={panelVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                transition={springs.smooth}
+              >
+                <CameraViewfinder
+                  note={profile.customNote}
+                  onCaptured={(p) => handlePhotoReady(p)}
+                  onSwitchToGallery={() => setMode('gallery')}
+                />
+              </motion.div>
+            )}
+
+            {mode === 'gallery' && (
+              <motion.div
+                key="mode-gallery"
+                variants={panelVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                transition={springs.smooth}
+              >
+                <GalleryPicker
+                  note={profile.customNote}
+                  onProcessed={(p, meta) => handlePhotoReady(p, meta)}
+                />
+              </motion.div>
+            )}
+
+            {mode === 'submit' && (
+              <motion.div
+                key="mode-submit"
+                variants={panelVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                transition={springs.smooth}
+              >
+                <SubmissionSheet
+                  photo={photo}
+                  profile={profile}
+                  onUpdateProfile={handleUpdateProfile}
+                  tanggal={tanggal}
+                  onChangeTanggal={setTanggal}
+                  waktu={waktu}
+                  onChangeWaktu={handleTimeManualChange}
+                  jenisIbadah={jenisIbadah}
+                  onChangeJenisIbadah={setJenisIbadah}
+                  detectionReason={detectionReason}
+                  hasExifDate={hasExifDate}
+                  mapping={mapping}
+                  onBackToCamera={() => setMode('camera')}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+
+        <SettingsModal
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          profile={profile}
+          onChangeProfile={handleUpdateProfile}
+          mapping={mapping}
+          onChangeMapping={handleUpdateMapping}
+        />
+      </div>
+    </MotionConfig>
+  )
+}
+
+export default App

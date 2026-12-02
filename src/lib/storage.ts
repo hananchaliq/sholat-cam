@@ -1,0 +1,48 @@
+import type { FormEntryMapping, StudentProfile } from '../types/ibadah'
+
+const PROFILE_KEY = 'sholatcam_profile_v1'
+const MAPPING_KEY = 'sholatcam_form_mapping_v1'
+
+export const DEFAULT_PROFILE: StudentProfile = {
+  namaSiswa: '',
+  kelas: '',
+  jenisKelamin: '',
+  customNote: 'Captured by GPS Map Camera',
+}
+
+export const DEFAULT_MAPPING: FormEntryMapping = {
+  namaSiswa: '',
+  kelas: '',
+  jenisKelamin: '',
+  hariTanggal: '',
+  waktuIbadah: '',
+  jenisIbadah: '',
+}
+
+export function loadProfile(): StudentProfile {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY)
+    if (!raw) return DEFAULT_PROFILE
+    return { ...DEFAULT_PROFILE, ...JSON.parse(raw) }
+  } catch {
+    return DEFAULT_PROFILE
+  }
+}
+
+export function saveProfile(profile: StudentProfile): void {
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+}
+
+export function loadFormMapping(): FormEntryMapping {
+  try {
+    const raw = localStorage.getItem(MAPPING_KEY)
+    if (!raw) return DEFAULT_MAPPING
+    return { ...DEFAULT_MAPPING, ...JSON.parse(raw) }
+  } catch {
+    return DEFAULT_MAPPING
+  }
+}
+
+export function saveFormMapping(mapping: FormEntryMapping): void {
+  localStorage.setItem(MAPPING_KEY, JSON.stringify(mapping))
+}
