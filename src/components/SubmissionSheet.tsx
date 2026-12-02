@@ -8,6 +8,7 @@ import {
   Share2,
   Sparkles,
   Camera,
+  CheckCircle2,
 } from 'lucide-react'
 import {
   JENIS_KELAMIN_OPTIONS,
@@ -38,6 +39,9 @@ interface SubmissionSheetProps {
   hasExifDate: boolean | null
   mapping: FormEntryMapping
   onBackToCamera: () => void
+  activeBatchId: string | null
+  isSentInBatch: boolean
+  onMarkBatchSent: (id: string) => void
 }
 
 export function SubmissionSheet({
@@ -54,25 +58,28 @@ export function SubmissionSheet({
   hasExifDate,
   mapping,
   onBackToCamera,
+  activeBatchId,
+  isSentInBatch,
+  onMarkBatchSent,
 }: SubmissionSheetProps) {
   const [copied, setCopied] = useState(false)
   const [photoSaved, setPhotoSaved] = useState(false)
 
   if (!photo) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/10 bg-[#121816] p-8 text-center">
-        <Camera className="h-9 w-9 text-[#9BA8A2]" />
-        <p className="text-sm font-semibold text-[#F4F7F5]">
+      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
+        <Camera className="h-9 w-9 text-[var(--text-muted)]" />
+        <p className="text-sm font-semibold text-[var(--text-primary)]">
           Belum ada foto dipilih
         </p>
-        <p className="max-w-xs text-xs text-[#9BA8A2]">
-          Ambil foto langsung di tab Kamera atau pilih foto sholat dari tab
+        <p className="max-w-xs text-xs text-[var(--text-muted)]">
+          Ambil foto langsung di tab Kamera atau import foto sholat dari tab
           Galeri terlebih dahulu.
         </p>
         <button
           type="button"
           onClick={onBackToCamera}
-          className="mt-1 min-h-[44px] rounded-xl bg-emerald-400 px-5 py-2.5 text-xs font-semibold text-[#0B0F0E]"
+          className="mt-1 min-h-[44px] rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-fg)]"
         >
           Buka Kamera
         </button>
@@ -103,7 +110,7 @@ export function SubmissionSheet({
         setPhotoSaved(true)
         return
       } catch {
-        // User cancelled share or unsupported, fall back to download
+        // Fallback to download
       }
     }
 
@@ -129,7 +136,7 @@ export function SubmissionSheet({
   return (
     <div className="flex flex-col gap-4 pb-4">
       {/* Photo preview + compression proof */}
-      <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#121816] p-3">
+      <div className="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
         <img
           src={photo.dataUrl}
           alt="Preview dokumentasi sholat"
@@ -137,27 +144,27 @@ export function SubmissionSheet({
         />
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono-nums rounded-md bg-emerald-400/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+            <span className="font-mono-nums rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
               {sizeKb} KB / 1024 KB
             </span>
-            <span className="rounded-md bg-white/8 px-2 py-0.5 text-[10px] text-[#9BA8A2]">
+            <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">
               {photo.source === 'camera' ? 'Kamera GPS' : 'Galeri'}
             </span>
           </div>
-          <p className="text-xs font-medium text-[#F4F7F5]">
+          <p className="text-xs font-medium text-[var(--text-primary)]">
             {hasExifDate === false
-              ? 'Waktu diambil dari timestamp file (EXIF tidak ditemukan)'
+              ? 'Waktu dari file / AI (EXIF asli tidak ditemukan)'
               : 'Waktu otomatis terbaca dari foto'}
           </p>
           <button
             type="button"
             onClick={() => void handleSaveOrSharePhoto()}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-[#F4F7F5] transition-colors hover:bg-white/10"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-primary)]"
           >
             {typeof navigator.share === 'function' ? (
-              <Share2 className="h-3.5 w-3.5 text-emerald-400" />
+              <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
             ) : (
-              <Download className="h-3.5 w-3.5 text-emerald-400" />
+              <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
             )}
             <span>
               {photoSaved
@@ -169,12 +176,12 @@ export function SubmissionSheet({
       </div>
 
       {/* Auto-detected Prayer Type */}
-      <section className="space-y-2 rounded-2xl border border-white/10 bg-[#121816] p-4">
+      <section className="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#9BA8A2]">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Jenis Ibadah
           </h2>
-          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
+          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)]">
             <Sparkles className="h-3 w-3" />
             {detectionReason}
           </span>
@@ -192,8 +199,8 @@ export function SubmissionSheet({
                 onClick={() => onChangeJenisIbadah(option)}
                 className={`min-h-[40px] rounded-xl border px-2 py-2 text-[11px] font-semibold transition-colors ${
                   selected
-                    ? 'border-emerald-400 bg-emerald-400 text-[#0B0F0E]'
-                    : 'border-white/10 bg-[#0B0F0E] text-[#9BA8A2] hover:text-[#F4F7F5]'
+                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {option}
@@ -204,35 +211,35 @@ export function SubmissionSheet({
       </section>
 
       {/* Date & Time */}
-      <section className="grid grid-cols-2 gap-3 rounded-2xl border border-white/10 bg-[#121816] p-4">
+      <section className="grid grid-cols-2 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
         <label className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9BA8A2]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Hari / Tanggal
           </span>
           <input
             type="date"
             value={tanggal}
             onChange={(e) => onChangeTanggal(e.target.value)}
-            className="font-mono-nums min-h-[44px] rounded-xl border border-white/12 bg-[#0B0F0E] px-3 text-sm text-[#F4F7F5] focus:border-emerald-400 focus:outline-none"
+            className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
           />
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9BA8A2]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Waktu Ibadah
           </span>
           <input
             type="time"
             value={waktu}
             onChange={(e) => onChangeWaktu(e.target.value)}
-            className="font-mono-nums min-h-[44px] rounded-xl border border-white/12 bg-[#0B0F0E] px-3 text-sm text-[#F4F7F5] focus:border-emerald-400 focus:outline-none"
+            className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
           />
         </label>
       </section>
 
       {/* Student Profile (saved locally) */}
-      <section className="space-y-3 rounded-2xl border border-white/10 bg-[#121816] p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#9BA8A2]">
+      <section className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           Data Siswa (Tersimpan di HP)
         </h2>
 
@@ -243,7 +250,7 @@ export function SubmissionSheet({
           onChange={(e) =>
             onUpdateProfile({ ...profile, namaSiswa: e.target.value })
           }
-          className="min-h-[44px] w-full rounded-xl border border-white/12 bg-[#0B0F0E] px-3 text-sm text-[#F4F7F5] placeholder:text-[#64716B] focus:border-emerald-400 focus:outline-none"
+          className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
         />
 
         <div className="grid grid-cols-2 gap-2">
@@ -256,7 +263,7 @@ export function SubmissionSheet({
                 kelas: e.target.value as StudentProfile['kelas'],
               })
             }
-            className="min-h-[44px] rounded-xl border border-white/12 bg-[#0B0F0E] px-3 text-xs font-medium text-[#F4F7F5] focus:border-emerald-400 focus:outline-none"
+            className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="">Pilih Kelas</option>
             {KELAS_OPTIONS.map((k) => (
@@ -275,7 +282,7 @@ export function SubmissionSheet({
                 jenisKelamin: e.target.value as StudentProfile['jenisKelamin'],
               })
             }
-            className="min-h-[44px] rounded-xl border border-white/12 bg-[#0B0F0E] px-3 text-xs font-medium text-[#F4F7F5] focus:border-emerald-400 focus:outline-none"
+            className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="">Jenis Kelamin</option>
             {JENIS_KELAMIN_OPTIONS.map((jk) => (
@@ -293,9 +300,12 @@ export function SubmissionSheet({
           href={prefilledUrl}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() => {
+            if (activeBatchId) onMarkBatchSent(activeBatchId)
+          }}
           whileTap={{ scale: motionTokens.scale.press }}
           transition={springs.snappy}
-          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-400 px-4 py-3 text-sm font-bold text-[#0B0F0E] shadow-lg shadow-emerald-950/40"
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-lg"
         >
           <ExternalLink className="h-4 w-4" />
           <span>
@@ -305,28 +315,47 @@ export function SubmissionSheet({
           </span>
         </motion.a>
 
+        {activeBatchId && (
+          <button
+            type="button"
+            onClick={() => onMarkBatchSent(activeBatchId)}
+            className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2 text-xs font-semibold ${
+              isSentInBatch
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+            }`}
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            <span>
+              {isSentInBatch
+                ? 'Ditandai Sudah Dikirim'
+                : 'Tandai Sudah Dikirim di Antrian'}
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => void handleCopySummary()}
-          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-white/12 bg-[#121816] px-4 py-2.5 text-xs font-semibold text-[#F4F7F5] transition-colors hover:bg-white/5"
+          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
         >
           {copied ? (
             <>
-              <Check className="h-4 w-4 text-emerald-400" />
+              <Check className="h-4 w-4 text-[var(--accent)]" />
               <span>Ringkasan Data Tersalin</span>
             </>
           ) : (
             <>
-              <Copy className="h-4 w-4 text-[#9BA8A2]" />
+              <Copy className="h-4 w-4 text-[var(--text-muted)]" />
               <span>Salin Ringkasan Data</span>
             </>
           )}
         </button>
 
-        <p className="px-1 text-center text-[11px] text-[#9BA8A2]">
-          {isMapped
-            ? 'Setelah Google Form terbuka, tap Add File dan pilih foto yang sudah disimpan.'
-            : 'Tips: Atur mapping entry ID di Pengaturan (ikon gerigi) agar semua kolom Google Form otomatis terisi.'}
+        <p className="px-1 text-center text-[11px] leading-relaxed text-[var(--text-muted)]">
+          Google Form dengan fitur <em>Add File</em> mewajibkan login Google di
+          browser dan melarang upload file otomatis dari pihak ketiga — simpan
+          foto ≤ 1 MB lalu tap <strong>Add File</strong> di tab Google Form.
         </p>
       </div>
     </div>

@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildBatchItemFromPhoto,
+  markDuplicatePrayers,
+  type BatchPhotoItem,
+} from './batchAnalyzer'
+import type { ProcessedPhoto } from '../types/ibadah'
+
+function makePhoto(date: Date): ProcessedPhoto {
+  return {
+    blob: new Blob(['x'], { type: 'image/jpeg' }),
+    dataUrl: 'data:image/jpeg;base64,eA==',
+    fileName: 'test.jpg',
+    sizeBytes: 120000,
+    width: 800,
+    height: 1000,
+    capturedAt: date,
+    source: 'gallery',
+    location: null,
+    hasWatermark: false,
+  }
+}
+
+describe('markDuplicatePrayers', () => {
+  it('flags second photo of same prayer on the same date as duplicate', () => {
+    const items: BatchPhotoItem[] = [
+      buildBatchItemFromPhoto('1', makePhoto(new Date(2026, 11, 2, 15, 20)), true),
+      buildBatchItemFromPhoto('2', makePhoto(new Date(2026, 11, 2, 15, 35)), true),
+      buildBatchItemFromPhoto('3', makePhoto(new Date(2026, 11, 2, 18, 10)), true),
+    ]
+
+    const result = markDuplicatePrayers(items)
+    expect(result[0].isDuplicate).toBe(false)
+    expect(result[0].duplicateCount).toBe(2)
+    expect(result[1].isDuplicate).toBe(true)
+    expect(result[1].duplicateCount).toBe(2)
+    expect(result[2].isDuplicate).toBe(false)
+    expect(result[2].duplicateCount).toBe(1)
+  })
+})

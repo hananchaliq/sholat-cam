@@ -6,6 +6,7 @@ interface WatermarkOptions {
   location: LocationInfo | null
   capturedAt: Date
   note: string
+  zoomFactor?: number
 }
 
 function loadTileImage(url: string): Promise<HTMLImageElement | null> {
@@ -129,7 +130,16 @@ export async function renderPhotoWithWatermark(
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D context tidak tersedia')
 
-  ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
+  const zoom = Math.max(1, options.zoomFactor ?? 1)
+  if (zoom > 1 && srcWidth > 0 && srcHeight > 0) {
+    const cropW = srcWidth / zoom
+    const cropH = srcHeight / zoom
+    const cropX = (srcWidth - cropW) / 2
+    const cropY = (srcHeight - cropH) / 2
+    ctx.drawImage(source, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height)
+  } else {
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
+  }
 
   const pad = Math.round(canvas.width * 0.022)
   const cardHeight = Math.round(canvas.height * 0.21)

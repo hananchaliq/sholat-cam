@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { Settings, Download } from 'lucide-react'
+import { Settings, Download, Palette } from 'lucide-react'
 import { ModeTabs, type AppMode } from './components/ModeTabs'
 import { CameraViewfinder } from './components/CameraViewfinder'
 import { GalleryPicker } from './components/GalleryPicker'
@@ -17,6 +17,14 @@ import {
   saveFormMapping,
   saveProfile,
 } from './lib/storage'
+import {
+  THEMES,
+  applyThemeToDocument,
+  loadTheme,
+  saveTheme,
+  type ThemeId,
+} from './lib/themes'
+import type { BatchPhotoItem } from './lib/batchAnalyzer'
 import { panelVariants, springs } from './lib/motionTokens'
 import type {
   FormEntryMapping,
@@ -33,9 +41,13 @@ interface BeforeInstallPromptEvent extends Event {
 export function App() {
   const [mode, setMode] = useState<AppMode>('camera')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [theme, setTheme] = useState<ThemeId>(() => loadTheme())
 
   const [profile, setProfile] = useState<StudentProfile>(() => loadProfile())
   const [mapping, setMapping] = useState<FormEntryMapping>(() => loadFormMapping())
+
+  const [batchItems, setBatchItems] = useState<BatchPhotoItem[]>([])
+  const [activeBatchId, setActiveBatchId] = useState<string | null>(null)
 
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null)
   const [hasExifDate, setHasExifDate] = useState<boolean | null>(null)
@@ -56,6 +68,10 @@ export function App() {
     useState<BeforeInstallPromptEvent | null>(null)
 
   useEffect(() => {
+    applyThemeToDocument(theme)
+  }, [theme])
+
+  useEffect(() => {
     const handler = (e: Event) => {
       e.preventDefault()
       setInstallPrompt(e as BeforeInstallPromptEvent)
@@ -63,6 +79,17 @@ export function App() {
     window.addEventListener('beforeinstallprompt', handler)
     return () => window.removeEventListener('beforeinstallprompt', handler)
   }, [])
+
+  const handleChangeTheme = (next: ThemeId) => {
+    setTheme(next)
+    saveTheme(next)
+  }
+
+  const handleCycleTheme = () => {
+    const idx = THEMES.findIndex((t) => t.id === theme)
+    const next = THEMES[(idx + 1) % THEMES.length]
+    handleChangeTheme(next.id)
+  }
 
   const handleUpdateProfile = (next: StudentProfile) => {
     setProfile(next)
@@ -74,18 +101,33 @@ export function App() {
     saveFormMapping(next)
   }
 
-  const handlePhotoReady = (
-    processed: ProcessedPhoto,
-    exifMeta?: { hasExifDate: boolean }
-  ) => {
+  const handleCameraCaptured = (processed: ProcessedPhoto) => {
     const detected = detectPrayerType(processed.capturedAt)
+    setActiveBatchId(null)
     setPhoto(processed)
-    setHasExifDate(exifMeta ? exifMeta.hasExifDate : null)
+    setHasExifDate(null)
     setTanggal(formatDateInput(processed.capturedAt))
     setWaktu(formatTimeInput(processed.capturedAt))
     setJenisIbadah(detected.prayer)
     setDetectionReason(detected.reason)
     setMode('submit')
+  }
+
+  const handleSelectBatchItem = (item: BatchPhotoItem) => {
+    setActiveBatchId(item.id)
+    setPhoto(item.photo)
+    setHasExifDate(item.hasExifDate)
+    setTanggal(item.tanggal)
+    setWaktu(item.waktu)
+    setJenisIbadah(item.jenisIbadah)
+    setDetectionReason(item.aiReason || item.detectionReason)
+    setMode('submit')
+  }
+
+  const handleMarkBatchSent = (id: string) => {
+    setBatchItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, sent: true } : item))
+    )
   }
 
   const handleTimeManualChange = (nextTime: string) => {
@@ -110,16 +152,18 @@ export function App() {
     setInstallPrompt(null)
   }
 
+  const activeBatchItem = batchItems.find((b) => b.id === activeBatchId)
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="safe-top safe-bottom mx-auto flex min-h-dvh w-full max-w-md flex-col gap-3 px-4 py-3">
         {/* Compact Header */}
         <header className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="text-base font-bold tracking-tight text-[#F4F7F5]">
+            <h1 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
               SholatCam
             </h1>
-            <p className="truncate text-[11px] text-[#9BA8A2]">
+            <p className="truncate text-[11px] text-[var(--text-muted)]">
               {profile.namaSiswa
                 ? `${profile.namaSiswa}${profile.kelas ? ` · ${profile.kelas}` : ''}`
                 : 'Dokumentasi Ibadah & Google Form'}
@@ -131,7 +175,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => void handleInstallClick()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-400/15 px-3 text-xs font-semibold text-emerald-300"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent)]"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Install</span>
@@ -139,9 +183,18 @@ export function App() {
             )}
             <button
               type="button"
+              aria-label="Ganti tema tampilan"
+              title="Ganti tema tampilan"
+              onClick={handleCycleTheme}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              <Palette className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
               aria-label="Buka pengaturan"
               onClick={() => setSettingsOpen(true)}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[#121816] text-[#9BA8A2] transition-colors hover:text-[#F4F7F5]"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
             >
               <Settings className="h-5 w-5" />
             </button>
@@ -149,7 +202,12 @@ export function App() {
         </header>
 
         {/* Mode Switcher */}
-        <ModeTabs mode={mode} onChange={setMode} hasPhoto={Boolean(photo)} />
+        <ModeTabs
+          mode={mode}
+          onChange={setMode}
+          hasPhoto={Boolean(photo)}
+          batchCount={batchItems.length}
+        />
 
         {/* Active Workspace */}
         <main className="flex-1">
@@ -165,7 +223,7 @@ export function App() {
               >
                 <CameraViewfinder
                   note={profile.customNote}
-                  onCaptured={(p) => handlePhotoReady(p)}
+                  onCaptured={handleCameraCaptured}
                   onSwitchToGallery={() => setMode('gallery')}
                 />
               </motion.div>
@@ -182,7 +240,9 @@ export function App() {
               >
                 <GalleryPicker
                   note={profile.customNote}
-                  onProcessed={(p, meta) => handlePhotoReady(p, meta)}
+                  batchItems={batchItems}
+                  onUpdateBatch={setBatchItems}
+                  onSelectForSubmit={handleSelectBatchItem}
                 />
               </motion.div>
             )}
@@ -210,6 +270,9 @@ export function App() {
                   hasExifDate={hasExifDate}
                   mapping={mapping}
                   onBackToCamera={() => setMode('camera')}
+                  activeBatchId={activeBatchId}
+                  isSentInBatch={Boolean(activeBatchItem?.sent)}
+                  onMarkBatchSent={handleMarkBatchSent}
                 />
               </motion.div>
             )}
@@ -223,6 +286,8 @@ export function App() {
           onChangeProfile={handleUpdateProfile}
           mapping={mapping}
           onChangeMapping={handleUpdateMapping}
+          theme={theme}
+          onChangeTheme={handleChangeTheme}
         />
       </div>
     </MotionConfig>
