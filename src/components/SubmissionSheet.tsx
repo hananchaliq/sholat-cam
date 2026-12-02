@@ -198,6 +198,26 @@ export function SubmissionSheet({
         throw new Error(data.error || `Gagal kirim (${res.status})`)
       }
 
+      // If worker returned an async jobId, poll /status/:jobId until done
+      if (data.jobId && !needsLocaltunnelProxy) {
+        let finished = false
+        for (let attempt = 0; attempt < 40; attempt++) {
+          await new Promise((r) => window.setTimeout(r, 1500))
+          const statusRes = await fetch(`${cleanUrl}/status/${data.jobId}`)
+          const statusData = await statusRes.json().catch(() => ({}))
+          if (statusData.status === 'done') {
+            finished = true
+            break
+          }
+          if (statusData.status === 'error') {
+            throw new Error(statusData.error || 'Gagal mengirim ke Google Form')
+          }
+        }
+        if (!finished) {
+          throw new Error('Timeout menunggu konfirmasi Google Form')
+        }
+      }
+
       if (activeBatchId) onMarkBatchSent(activeBatchId)
       setAutoStatus({
         type: 'success',

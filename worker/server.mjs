@@ -12,10 +12,12 @@ const WORKER_SECRET = process.env.WORKER_SECRET || ''
 const FORM_URL =
   'https://docs.google.com/forms/d/e/1FAIpQLSefdAuxWBkJlyw6CN1jE0PHzDiXLge92vNKJy3xjHLGSxH4qw/viewform'
 
+const jobs = new Map()
+
 function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, bypass-tunnel-reminder')
 }
 
 function sendJson(res, status, payload) {
@@ -82,32 +84,27 @@ async function submitToGoogleForm(payload) {
 
   try {
     const page = context.pages()[0] ?? (await context.newPage())
-    await page.goto(FORM_URL, { waitUntil: 'networkidle', timeout: 30000 })
+    await page.goto(FORM_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
+    await page.waitForTimeout(1500)
 
-    // Check if Google redirected to Sign-in page
     if (page.url().includes('accounts.google.com')) {
       throw new Error(
         'SESI_BELUM_LOGIN: Jalankan "npm run login" di folder worker untuk login Google 1x.'
       )
     }
 
-    // 1. NAMA SISWA
     const textInput = page.locator('input[type="text"]').first()
+    await textInput.waitFor({ state: 'visible', timeout: 15000 })
     await textInput.fill(String(namaSiswa))
 
-    // 2. KELAS
     if (kelas) await selectRadioOption(page, kelas)
-
-    // 3. JENIS KELAMIN
     if (jenisKelamin) await selectRadioOption(page, jenisKelamin)
 
-    // 4. HARI/TANGGAL (YYYY-MM-DD)
     const dateInput = page.locator('input[type="date"]').first()
     if ((await dateInput.count()) > 0 && tanggal) {
       await dateInput.fill(tanggal)
     }
 
-    // 5. WAKTU IBADAH (HH:mm)
     const [hh = '12', mm = '00'] = String(waktu || '').split(':')
     const hourInput = page.locator('input[aria-label*="Jam"], input[aria-label*="Hour"]').first()
     const minInput = page.locator('input[aria-label*="Menit"], input[aria-label*="Minute"]').first()
@@ -121,10 +118,8 @@ async function submitToGoogleForm(payload) {
       }
     }
 
-    // 6. JENIS IBADAH
     if (jenisIbadah) await selectRadioOption(page, jenisIbadah)
 
-    // 7. DOKUMENTASI (Add File -> Google Picker iframe)
     const addFileBtn = page.getByRole('button', { name: /Add file|Tambahkan file/i }).first()
     await addFileBtn.click()
 
@@ -133,10 +128,8 @@ async function submitToGoogleForm(payload) {
     await fileInput.waitFor({ state: 'attached', timeout: 15000 })
     await fileInput.setInputFiles(tmpFile)
 
-    // Wait for upload to finish and picker to close
     await page.waitForTimeout(4500)
 
-    // 8. Submit form
     const submitBtn = page.getByRole('button', { name: /Submit|Kirim/i }).first()
     await submitBtn.click()
 
@@ -164,6 +157,17 @@ const server = http.createServer(async (req, res) => {
     return
   }
 
+  if (req.url?.startsWith('/status/') && req.method === 'GET') {
+    const jobId = req.url.slice('/status/'.length)
+    const job = jobs.get(jobId)
+    if (!job) {
+      sendJson(res, 404, { error: 'Job tidak ditemukan' })
+      return
+    }
+    sendJson(res, 200, job)
+    return
+  }
+
   if (req.url === '/submit' && req.method === 'POST') {
     if (WORKER_SECRET) {
       const auth = req.headers.authorization || ''
@@ -179,11 +183,26 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: 'namaSiswa dan photoBase64 wajib diisi' })
         return
       }
-      const result = await submitToGoogleForm(body)
-      sendJson(res, 200, result)
+
+      const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+      jobs.set(jobId, { status: 'processing', startedAt: new Date().toISOString() })
+
+      // Run Playwright submission in background so mobile HTTP never times out
+      submitToGoogleForm(body)
+        .then((result) => {
+          jobs.set(jobId, { status: 'done', ...result })
+        })
+        .catch((err) => {
+          jobs.set(jobId, {
+            status: 'error',
+            error: err instanceof Error ? err.message : 'Gagal mengirim ke Google Form',
+          })
+        })
+
+      sendJson(res, 202, { ok: true, jobId, status: 'processing' })
     } catch (err) {
-      sendJson(res, 500, {
-        error: err instanceof Error ? err.message : 'Gagal mengirim ke Google Form',
+      sendJson(res, 400, {
+        error: err instanceof Error ? err.message : 'Payload tidak valid',
       })
     }
     return
@@ -192,7 +211,6 @@ const server = http.createServer(async (req, res) => {
   sendJson(res, 404, { error: 'Not found' })
 })
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`SholatCam Worker aktif di http://localhost:${PORT}`)
-  console.log('Jalankan "npm run login" terlebih dahulu jika belum login Google.')
 })
