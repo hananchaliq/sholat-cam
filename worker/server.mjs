@@ -41,12 +41,16 @@ async function readJsonBody(req) {
 async function selectRadioOption(page, optionText) {
   const radio = page.locator(`[role="radio"][data-value="${optionText}"]`).first()
   if ((await radio.count()) > 0) {
-    await radio.click()
+    if ((await radio.getAttribute('aria-checked')) === 'true') return true
+    await radio.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {})
+    await radio.click({ timeout: 5000 })
     return true
   }
   const byLabel = page.getByRole('radio', { name: optionText, exact: true }).first()
   if ((await byLabel.count()) > 0) {
-    await byLabel.click()
+    if ((await byLabel.getAttribute('aria-checked')) === 'true') return true
+    await byLabel.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {})
+    await byLabel.click({ timeout: 5000 })
     return true
   }
   return false
@@ -69,10 +73,11 @@ async function launchBrowserContext() {
   throw new Error('Tidak ada browser Chrome/Edge/Chromium yang tersedia.')
 }
 
-async function submitToGoogleForm(payload) {
+async function submitToGoogleForm(payload, onProgress = () => {}) {
   const { namaSiswa, kelas, jenisKelamin, tanggal, waktu, jenisIbadah, photoBase64, fileName } =
     payload
 
+  onProgress('preparing_browser')
   const tmpFile = path.join(
     os.tmpdir(),
     `sholatcam_${Date.now()}_${(fileName || 'foto.jpg').replace(/[^a-zA-Z0-9._-]/g, '_')}`
@@ -83,6 +88,7 @@ async function submitToGoogleForm(payload) {
   const context = await launchBrowserContext()
 
   try {
+    onProgress('opening_form')
     const page = context.pages()[0] ?? (await context.newPage())
     await page.goto(FORM_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
     await page.waitForTimeout(1500)
@@ -95,31 +101,49 @@ async function submitToGoogleForm(payload) {
 
     const textInput = page.locator('input[type="text"]').first()
     await textInput.waitFor({ state: 'visible', timeout: 15000 })
-    await textInput.fill(String(namaSiswa))
 
-    if (kelas) await selectRadioOption(page, kelas)
-    if (jenisKelamin) await selectRadioOption(page, jenisKelamin)
-
-    const dateInput = page.locator('input[type="date"]').first()
-    if ((await dateInput.count()) > 0 && tanggal) {
-      await dateInput.fill(tanggal)
+    // If a previous interrupted run left a draft file attached (max 1 file), remove the file chip directly
+    const removeFileBtn = page
+      .locator('[role="button"][aria-label*="Remove" i], [role="button"][aria-label*="Hapus" i]')
+      .first()
+    if ((await removeFileBtn.count()) > 0 && (await removeFileBtn.isVisible().catch(() => false))) {
+      await removeFileBtn.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {})
+      await removeFileBtn.click({ timeout: 5000 }).catch(() => {})
+      await page.waitForTimeout(800)
     }
 
+    onProgress('filling_fields')
+    await textInput.fill(String(namaSiswa), { timeout: 5000 })
+
+    onProgress('filling_kelas')
+    if (kelas) await selectRadioOption(page, kelas)
+    onProgress('filling_gender')
+    if (jenisKelamin) await selectRadioOption(page, jenisKelamin)
+
+    onProgress('filling_date')
+    const dateInput = page.locator('input[type="date"]').first()
+    if ((await dateInput.count()) > 0 && tanggal) {
+      await dateInput.fill(tanggal, { timeout: 5000 })
+    }
+
+    onProgress('filling_time')
     const [hh = '12', mm = '00'] = String(waktu || '').split(':')
     const hourInput = page.locator('input[aria-label*="Jam"], input[aria-label*="Hour"]').first()
     const minInput = page.locator('input[aria-label*="Menit"], input[aria-label*="Minute"]').first()
     if ((await hourInput.count()) > 0 && (await minInput.count()) > 0) {
-      await hourInput.fill(hh)
-      await minInput.fill(mm)
+      await hourInput.fill(hh, { timeout: 5000 })
+      await minInput.fill(mm, { timeout: 5000 })
     } else {
       const timeInput = page.locator('input[type="time"]').first()
       if ((await timeInput.count()) > 0) {
-        await timeInput.fill(`${hh}:${mm}`)
+        await timeInput.fill(`${hh}:${mm}`, { timeout: 5000 })
       }
     }
 
+    onProgress('filling_prayer')
     if (jenisIbadah) await selectRadioOption(page, jenisIbadah)
 
+    onProgress('opening_picker')
     const addFileBtn = page
       .locator(
         '[role="button"]:has-text("Add File"), [role="button"]:has-text("Add file"), [role="button"]:has-text("Tambahkan file"), [aria-label*="Add file" i], [aria-label*="Tambahkan file" i]'
@@ -131,35 +155,22 @@ async function submitToGoogleForm(payload) {
     const pickerIframe = page.locator('iframe[src*="docs.google.com/picker"]').first()
     const pickerFrame = page.frameLocator('iframe[src*="docs.google.com/picker"]')
 
-    // Ensure Upload tab is active if visible
-    const uploadTab = pickerFrame
-      .locator('[role="tab"]:has-text("Upload"), [role="tab"]:has-text("Unggah")')
+    // Wait for Google Picker's UI ("Browse" button) to finish initializing before setting files
+    await pickerFrame
+      .locator('button:has-text("Browse"), [role="button"]:has-text("Browse"), button:has-text("Jelajahi")')
       .first()
-    if ((await uploadTab.count()) > 0) {
-      await uploadTab.click().catch(() => {})
-    }
+      .waitFor({ state: 'visible', timeout: 15000 })
+      .catch(() => {})
+    await page.waitForTimeout(800)
 
     const fileInput = pickerFrame.locator('input[type="file"]').first()
     await fileInput.waitFor({ state: 'attached', timeout: 15000 })
+    onProgress('uploading_file')
     await fileInput.setInputFiles(tmpFile)
 
-    // Some Google Picker views require clicking Upload / Insert after selecting a file
-    for (let i = 0; i < 6; i++) {
-      const hidden = await pickerIframe.isHidden().catch(() => true)
-      if (hidden) break
-      const confirmBtn = pickerFrame
-        .locator(
-          'button:has-text("Upload"), button:has-text("Unggah"), button:has-text("Insert"), button:has-text("Sisipkan"), [role="button"]:has-text("Upload"), [role="button"]:has-text("Insert")'
-        )
-        .first()
-      if ((await confirmBtn.count()) > 0 && (await confirmBtn.isEnabled().catch(() => false))) {
-        await confirmBtn.click().catch(() => {})
-      }
-      await page.waitForTimeout(1500)
-    }
-
-    // Wait for Google Picker upload to complete and modal/backdrop to close
-    await pickerIframe.waitFor({ state: 'hidden', timeout: 25000 })
+    // Google Picker uploads immediately on file selection and closes the iframe when done
+    onProgress('waiting_picker_close')
+    await pickerIframe.waitFor({ state: 'hidden', timeout: 30000 })
     await page
       .locator('div.fFW7wc')
       .first()
@@ -234,7 +245,9 @@ const server = http.createServer(async (req, res) => {
       jobs.set(jobId, { status: 'processing', startedAt: new Date().toISOString() })
 
       // Run Playwright submission in background so mobile HTTP never times out
-      submitToGoogleForm(body)
+      submitToGoogleForm(body, (step) => {
+        jobs.set(jobId, { status: 'processing', step, startedAt: new Date().toISOString() })
+      })
         .then((result) => {
           jobs.set(jobId, { status: 'done', ...result })
         })
