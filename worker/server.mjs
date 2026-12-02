@@ -103,6 +103,18 @@ async function submitToGoogleForm(payload, onProgress = () => {}) {
 
   const context = await launchBrowserContext()
 
+  if (process.env.GOOGLE_COOKIES_B64) {
+    try {
+      const cookiesJson = Buffer.from(process.env.GOOGLE_COOKIES_B64, 'base64').toString('utf8')
+      const cookies = JSON.parse(cookiesJson)
+      if (Array.isArray(cookies) && cookies.length > 0) {
+        await context.addCookies(cookies)
+      }
+    } catch (err) {
+      console.error('Failed to load GOOGLE_COOKIES_B64:', err)
+    }
+  }
+
   try {
     onProgress('opening_form')
     const page = context.pages()[0] ?? (await context.newPage())
