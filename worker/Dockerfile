@@ -7,9 +7,9 @@ RUN npm ci --omit=dev
 
 COPY server.mjs ./
 
-ENV PORT=8787
+ENV PORT=7860
 ENV NODE_ENV=production
 
-EXPOSE 8787
+EXPOSE 7860
 
 CMD ["node", "server.mjs"]

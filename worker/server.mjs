@@ -1,4 +1,6 @@
 import http from 'node:http'
+import { execFileSync } from 'node:child_process'
+import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,6 +13,20 @@ const PORT = Number(process.env.PORT || 8787)
 const WORKER_SECRET = process.env.WORKER_SECRET || ''
 const FORM_URL =
   'https://docs.google.com/forms/d/e/1FAIpQLSefdAuxWBkJlyw6CN1jE0PHzDiXLge92vNKJy3xjHLGSxH4qw/viewform'
+
+// Restore .google-session from GOOGLE_SESSION_B64 (tar.gz base64) on ephemeral cloud hosts
+if (!fsSync.existsSync(SESSION_DIR) && process.env.GOOGLE_SESSION_B64) {
+  try {
+    const tmpTar = path.join(os.tmpdir(), 'google-session.tar.gz')
+    fsSync.writeFileSync(tmpTar, Buffer.from(process.env.GOOGLE_SESSION_B64, 'base64'))
+    fsSync.mkdirSync(SESSION_DIR, { recursive: true })
+    execFileSync('tar', ['-xzf', tmpTar, '-C', SESSION_DIR])
+    fsSync.unlinkSync(tmpTar)
+    console.log('Restored .google-session from GOOGLE_SESSION_B64')
+  } catch (err) {
+    console.error('Failed to restore GOOGLE_SESSION_B64:', err)
+  }
+}
 
 const jobs = new Map()
 
