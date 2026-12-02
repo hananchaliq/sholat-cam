@@ -50,6 +50,23 @@ async function selectRadioOption(page, optionText) {
   return false
 }
 
+async function launchBrowserContext() {
+  const channels = ['chrome', 'msedge', undefined]
+  for (const channel of channels) {
+    try {
+      return await chromium.launchPersistentContext(SESSION_DIR, {
+        ...(channel ? { channel } : {}),
+        headless: true,
+        viewport: { width: 1080, height: 900 },
+        ignoreDefaultArgs: ['--enable-automation'],
+      })
+    } catch {
+      continue
+    }
+  }
+  throw new Error('Tidak ada browser Chrome/Edge/Chromium yang tersedia.')
+}
+
 async function submitToGoogleForm(payload) {
   const { namaSiswa, kelas, jenisKelamin, tanggal, waktu, jenisIbadah, photoBase64, fileName } =
     payload
@@ -61,10 +78,7 @@ async function submitToGoogleForm(payload) {
   const cleanBase64 = String(photoBase64).replace(/^data:image\/\w+;base64,/, '')
   await fs.writeFile(tmpFile, Buffer.from(cleanBase64, 'base64'))
 
-  const context = await chromium.launchPersistentContext(SESSION_DIR, {
-    headless: true,
-    viewport: { width: 1080, height: 900 },
-  })
+  const context = await launchBrowserContext()
 
   try {
     const page = context.pages()[0] ?? (await context.newPage())
