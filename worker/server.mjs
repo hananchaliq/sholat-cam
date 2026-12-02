@@ -130,16 +130,40 @@ async function submitToGoogleForm(payload) {
 
     const pickerIframe = page.locator('iframe[src*="docs.google.com/picker"]').first()
     const pickerFrame = page.frameLocator('iframe[src*="docs.google.com/picker"]')
+
+    // Ensure Upload tab is active if visible
+    const uploadTab = pickerFrame
+      .locator('[role="tab"]:has-text("Upload"), [role="tab"]:has-text("Unggah")')
+      .first()
+    if ((await uploadTab.count()) > 0) {
+      await uploadTab.click().catch(() => {})
+    }
+
     const fileInput = pickerFrame.locator('input[type="file"]').first()
     await fileInput.waitFor({ state: 'attached', timeout: 15000 })
     await fileInput.setInputFiles(tmpFile)
 
+    // Some Google Picker views require clicking Upload / Insert after selecting a file
+    for (let i = 0; i < 6; i++) {
+      const hidden = await pickerIframe.isHidden().catch(() => true)
+      if (hidden) break
+      const confirmBtn = pickerFrame
+        .locator(
+          'button:has-text("Upload"), button:has-text("Unggah"), button:has-text("Insert"), button:has-text("Sisipkan"), [role="button"]:has-text("Upload"), [role="button"]:has-text("Insert")'
+        )
+        .first()
+      if ((await confirmBtn.count()) > 0 && (await confirmBtn.isEnabled().catch(() => false))) {
+        await confirmBtn.click().catch(() => {})
+      }
+      await page.waitForTimeout(1500)
+    }
+
     // Wait for Google Picker upload to complete and modal/backdrop to close
-    await pickerIframe.waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {})
+    await pickerIframe.waitFor({ state: 'hidden', timeout: 25000 })
     await page
       .locator('div.fFW7wc')
       .first()
-      .waitFor({ state: 'hidden', timeout: 15000 })
+      .waitFor({ state: 'hidden', timeout: 10000 })
       .catch(() => {})
     await page.waitForTimeout(800)
 
