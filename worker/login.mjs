@@ -1,38 +1,46 @@
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SESSION_DIR = path.join(__dirname, '.google-session')
 const FORM_URL =
   'https://docs.google.com/forms/d/e/1FAIpQLSefdAuxWBkJlyw6CN1jE0PHzDiXLge92vNKJy3xjHLGSxH4qw/viewform'
 
-async function launchRealBrowser() {
-  const channels = ['chrome', 'msedge', undefined]
-  for (const channel of channels) {
-    try {
-      return await chromium.launchPersistentContext(SESSION_DIR, {
-        ...(channel ? { channel } : {}),
-        headless: false,
-        viewport: { width: 1080, height: 800 },
-        ignoreDefaultArgs: ['--enable-automation'],
-      })
-    } catch {
-      continue
-    }
-  }
-  throw new Error('Tidak ada browser Chrome/Edge/Chromium yang tersedia.')
+function findBrowserExecutable() {
+  const candidates = [
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google\\Chrome\\Application\\chrome.exe'),
+    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google\\Chrome\\Application\\chrome.exe'),
+    path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft\\Edge\\Application\\msedge.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Microsoft\\Edge\\Application\\msedge.exe'),
+  ]
+  return candidates.find((p) => p && fs.existsSync(p)) || null
 }
 
-console.log('Membuka browser Chrome/Edge untuk login akun Google kamu (1x saja)...')
-console.log('Setelah form Google terbuka dan terlihat normal, tutup jendela browser atau tekan Ctrl+C.')
+const exe = findBrowserExecutable()
+if (!exe) {
+  console.error('Google Chrome atau Microsoft Edge tidak ditemukan di sistem ini.')
+  process.exit(1)
+}
 
-const context = await launchRealBrowser()
-const page = context.pages()[0] ?? (await context.newPage())
-await page.goto(FORM_URL, { waitUntil: 'domcontentloaded' })
+fs.mkdirSync(SESSION_DIR, { recursive: true })
 
-await new Promise((resolve) => {
-  context.on('close', resolve)
+console.log('Membuka Chrome/Edge normal (tanpa mode otomasi Playwright)...')
+console.log('Silakan login Google seperti biasa sampai form sekolah terbuka, lalu tutup jendela browser.')
+
+const child = spawn(
+  exe,
+  [
+    `--user-data-dir=${SESSION_DIR}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    FORM_URL,
+  ],
+  { stdio: 'inherit' }
+)
+
+child.on('exit', () => {
+  console.log('Sesi Google tersimpan di:', SESSION_DIR)
 })
-
-console.log('Sesi Google tersimpan di:', SESSION_DIR)
