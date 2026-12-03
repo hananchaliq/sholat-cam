@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { Settings, Download, Palette } from 'lucide-react'
 import { ModeTabs, type AppMode } from './components/ModeTabs'
+import { SchedulePanel } from './components/SchedulePanel'
 import { CameraViewfinder } from './components/CameraViewfinder'
 import { GalleryPicker } from './components/GalleryPicker'
 import { SubmissionSheet } from './components/SubmissionSheet'
@@ -26,6 +27,14 @@ import {
   saveTheme,
   type ThemeId,
 } from './lib/themes'
+import {
+  fetchCloudHistory,
+  loadLocalHistory,
+  mergeHistory,
+  saveLocalHistory,
+  syncPrayerRecordToCloud,
+  type PrayerHistoryMap,
+} from './lib/historyService'
 import type { BatchPhotoItem } from './lib/batchAnalyzer'
 import { panelVariants, springs } from './lib/motionTokens'
 import type {
@@ -42,7 +51,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function App() {
-  const [mode, setMode] = useState<AppMode>('camera')
+  const [mode, setMode] = useState<AppMode>('schedule')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeId>(() => loadTheme())
 
@@ -51,6 +60,11 @@ export function App() {
   const [workerConfig, setWorkerConfig] = useState<WorkerConfig>(() =>
     loadWorkerConfig()
   )
+
+  const [history, setHistory] = useState<PrayerHistoryMap>(() =>
+    loadLocalHistory()
+  )
+  const [syncingCloud, setSyncingCloud] = useState(false)
 
   const [batchItems, setBatchItems] = useState<BatchPhotoItem[]>([])
   const [activeBatchId, setActiveBatchId] = useState<string | null>(null)
@@ -77,6 +91,23 @@ export function App() {
     applyThemeToDocument(theme)
   }, [theme])
 
+  const refreshCloudHistory = useCallback(async () => {
+    setSyncingCloud(true)
+    const cloud = await fetchCloudHistory()
+    if (cloud) {
+      setHistory((prev) => {
+        const merged = mergeHistory(prev, cloud)
+        saveLocalHistory(merged)
+        return merged
+      })
+    }
+    setSyncingCloud(false)
+  }, [])
+
+  useEffect(() => {
+    void refreshCloudHistory()
+  }, [refreshCloudHistory])
+
   useEffect(() => {
     const handler = (e: Event) => {
       e.preventDefault()
@@ -85,6 +116,48 @@ export function App() {
     window.addEventListener('beforeinstallprompt', handler)
     return () => window.removeEventListener('beforeinstallprompt', handler)
   }, [])
+
+  const updatePrayerRecord = (
+    dateStr: string,
+    prayer: PrayerType,
+    timeStr: string,
+    source: 'auto' | 'manual',
+    checked: boolean
+  ) => {
+    setHistory((prev) => {
+      const nextDay = { ...(prev[dateStr] ?? {}) }
+      if (checked) {
+        nextDay[prayer] = {
+          sentAt: new Date().toISOString(),
+          waktu: timeStr,
+          source,
+        }
+      } else {
+        delete nextDay[prayer]
+      }
+      const next: PrayerHistoryMap = { ...prev, [dateStr]: nextDay }
+      if (Object.keys(nextDay).length === 0) delete next[dateStr]
+      saveLocalHistory(next)
+      return next
+    })
+
+    // Sync asynchronously to Cloud GitHub history.json
+    void syncPrayerRecordToCloud({
+      tanggal: dateStr,
+      jenisIbadah: prayer,
+      waktu: timeStr,
+      source,
+      checked,
+    }).then((cloud) => {
+      if (cloud) {
+        setHistory((prev) => {
+          const merged = mergeHistory(prev, cloud)
+          saveLocalHistory(merged)
+          return merged
+        })
+      }
+    })
+  }
 
   const handleChangeTheme = (next: ThemeId) => {
     setTheme(next)
@@ -177,7 +250,7 @@ export function App() {
             <p className="truncate text-[11px] text-[var(--text-muted)]">
               {profile.namaSiswa
                 ? `${profile.namaSiswa}${profile.kelas ? ` · ${profile.kelas}` : ''}`
-                : 'Dokumentasi Ibadah & Google Form'}
+                : 'Jadwal, Kamera GPS & Auto-Submit'}
             </p>
           </div>
 
@@ -223,6 +296,26 @@ export function App() {
         {/* Active Workspace */}
         <main className="flex-1">
           <AnimatePresence mode="wait">
+            {mode === 'schedule' && (
+              <motion.div
+                key="mode-schedule"
+                variants={panelVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                transition={springs.smooth}
+              >
+                <SchedulePanel
+                  history={history}
+                  syncingCloud={syncingCloud}
+                  onRefreshCloud={() => void refreshCloudHistory()}
+                  onTogglePrayer={(d, p, w, checked) =>
+                    updatePrayerRecord(d, p, w, 'manual', checked)
+                  }
+                />
+              </motion.div>
+            )}
+
             {mode === 'camera' && (
               <motion.div
                 key="mode-camera"
@@ -250,10 +343,15 @@ export function App() {
                 transition={springs.smooth}
               >
                 <GalleryPicker
-                  note={profile.customNote}
+                  profile={profile}
+                  workerConfig={workerConfig}
+                  history={history}
                   batchItems={batchItems}
                   onUpdateBatch={setBatchItems}
                   onSelectForSubmit={handleSelectBatchItem}
+                  onRecordSubmitted={(d, p, w, src) =>
+                    updatePrayerRecord(d, p, w, src, true)
+                  }
                 />
               </motion.div>
             )}
@@ -285,6 +383,10 @@ export function App() {
                   isSentInBatch={Boolean(activeBatchItem?.sent)}
                   onMarkBatchSent={handleMarkBatchSent}
                   workerConfig={workerConfig}
+                  history={history}
+                  onRecordSubmitted={(d, p, w, src) =>
+                    updatePrayerRecord(d, p, w, src, true)
+                  }
                 />
               </motion.div>
             )}

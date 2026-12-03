@@ -1,0 +1,79 @@
+import type { PrayerType } from '../types/ibadah'
+
+export interface PrayerHistoryEntry {
+  sentAt: string
+  waktu: string
+  source: 'auto' | 'manual'
+}
+
+export type PrayerHistoryMap = Record<string, Partial<Record<PrayerType, PrayerHistoryEntry>>>
+
+const LOCAL_HISTORY_KEY = 'sholatcam_history_v1'
+
+export function loadLocalHistory(): PrayerHistoryMap {
+  try {
+    const raw = localStorage.getItem(LOCAL_HISTORY_KEY)
+    if (!raw) return {}
+    return JSON.parse(raw) as PrayerHistoryMap
+  } catch {
+    return {}
+  }
+}
+
+export function saveLocalHistory(history: PrayerHistoryMap): void {
+  localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(history))
+}
+
+export function isPrayerRecorded(
+  history: PrayerHistoryMap,
+  tanggal: string,
+  jenisIbadah: PrayerType
+): boolean {
+  return Boolean(history[tanggal]?.[jenisIbadah])
+}
+
+export function mergeHistory(
+  local: PrayerHistoryMap,
+  cloud: PrayerHistoryMap
+): PrayerHistoryMap {
+  const merged: PrayerHistoryMap = { ...local }
+  for (const [date, entries] of Object.entries(cloud)) {
+    merged[date] = {
+      ...(merged[date] ?? {}),
+      ...entries,
+    }
+  }
+  return merged
+}
+
+export async function fetchCloudHistory(): Promise<PrayerHistoryMap | null> {
+  try {
+    const res = await fetch('/api/history')
+    if (!res.ok) return null
+    const data = (await res.json()) as { history?: PrayerHistoryMap }
+    return data.history ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function syncPrayerRecordToCloud(params: {
+  tanggal: string
+  jenisIbadah: PrayerType
+  waktu: string
+  source: 'auto' | 'manual'
+  checked: boolean
+}): Promise<PrayerHistoryMap | null> {
+  try {
+    const res = await fetch('/api/history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as { history?: PrayerHistoryMap }
+    return data.history ?? null
+  } catch {
+    return null
+  }
+}

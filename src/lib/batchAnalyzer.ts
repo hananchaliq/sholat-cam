@@ -1,5 +1,6 @@
 import type { PrayerType, ProcessedPhoto } from '../types/ibadah'
 import { detectPrayerType, formatDateInput, formatTimeInput } from './prayerDetector'
+import { isPrayerRecorded, type PrayerHistoryMap } from './historyService'
 
 export interface BatchPhotoItem {
   id: string
@@ -12,6 +13,7 @@ export interface BatchPhotoItem {
   aiVerified: boolean | null
   aiReason: string | null
   isDuplicate: boolean
+  alreadySubmitted: boolean
   duplicateKey: string
   duplicateCount: number
   sent: boolean
@@ -55,10 +57,13 @@ export async function analyzePhotoWithAi(
 }
 
 /**
- * Marks duplicate prayer photos on the same date + prayer type (e.g. two Ashar photos on 2026-12-02).
- * Keeps the first occurrence as primary and flags subsequent ones as duplicates.
+ * Marks duplicate prayer photos on the same date + prayer type (e.g. two Ashar photos on 2026-12-02)
+ * AND flags photos whose date + prayer type has already been submitted in history.
  */
-export function markDuplicatePrayers(items: BatchPhotoItem[]): BatchPhotoItem[] {
+export function markDuplicatePrayers(
+  items: BatchPhotoItem[],
+  history: PrayerHistoryMap = {}
+): BatchPhotoItem[] {
   const counts = new Map<string, number>()
   for (const item of items) {
     const key = `${item.tanggal}|${item.jenisIbadah}`
@@ -72,11 +77,15 @@ export function markDuplicatePrayers(items: BatchPhotoItem[]): BatchPhotoItem[] 
     const isDuplicate = seen.has(key)
     seen.add(key)
 
+    const alreadySubmitted =
+      item.sent || isPrayerRecorded(history, item.tanggal, item.jenisIbadah)
+
     return {
       ...item,
       duplicateKey: key,
       duplicateCount: total,
       isDuplicate,
+      alreadySubmitted,
     }
   })
 }
@@ -122,6 +131,7 @@ export function buildBatchItemFromPhoto(
     aiVerified: aiResult ? aiResult.isPrayerPhoto : null,
     aiReason: aiResult?.reason ?? null,
     isDuplicate: false,
+    alreadySubmitted: false,
     duplicateKey: `${tanggal}|${jenisIbadah}`,
     duplicateCount: 1,
     sent: false,

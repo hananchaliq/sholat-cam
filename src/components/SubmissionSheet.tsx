@@ -26,6 +26,8 @@ import {
   buildGoogleFormUrl,
   formatSubmissionSummary,
 } from '../lib/googleFormHelper'
+import { submitPrayerAutomatically } from '../lib/autoSubmitClient'
+import { isPrayerRecorded, type PrayerHistoryMap } from '../lib/historyService'
 import { motionTokens, springs } from '../lib/motionTokens'
 
 interface SubmissionSheetProps {
@@ -46,6 +48,13 @@ interface SubmissionSheetProps {
   isSentInBatch: boolean
   onMarkBatchSent: (id: string) => void
   workerConfig: WorkerConfig
+  history: PrayerHistoryMap
+  onRecordSubmitted: (
+    tanggal: string,
+    jenisIbadah: PrayerType,
+    waktu: string,
+    source: 'auto' | 'manual'
+  ) => void
 }
 
 export function SubmissionSheet({
@@ -66,6 +75,8 @@ export function SubmissionSheet({
   isSentInBatch,
   onMarkBatchSent,
   workerConfig,
+  history,
+  onRecordSubmitted,
 }: SubmissionSheetProps) {
   const [copied, setCopied] = useState(false)
   const [photoSaved, setPhotoSaved] = useState(false)
@@ -144,98 +155,29 @@ export function SubmissionSheet({
   }
 
   const hasCustomWorker = workerConfig.workerUrl.trim().length > 0
+  const alreadyRecorded = isPrayerRecorded(history, tanggal, jenisIbadah)
 
   const handleAutoSubmit = async () => {
     if (autoSubmitting) return
-    if (!profile.namaSiswa.trim()) {
-      setAutoStatus({
-        type: 'error',
-        message: 'Isi Nama Siswa terlebih dahulu sebelum kirim otomatis.',
-      })
-      return
-    }
 
     setAutoSubmitting(true)
     setAutoStatus(null)
     try {
-      const payload = {
-        namaSiswa: profile.namaSiswa.trim(),
-        kelas: profile.kelas,
-        jenisKelamin: profile.jenisKelamin,
+      await submitPrayerAutomatically({
+        profile,
         tanggal,
         waktu,
         jenisIbadah,
-        photoBase64: photo.dataUrl,
+        photoDataUrl: photo.dataUrl,
         fileName: photo.fileName,
-      }
+        workerConfig,
+      })
 
-      const cleanUrl = workerConfig.workerUrl.trim().replace(/\/+$/, '')
-      const useCloudRunner = !hasCustomWorker
-      const useVercelProxy = hasCustomWorker && cleanUrl.includes('.loca.lt')
-
-      const res = useCloudRunner
-        ? await fetch('/api/auto-submit', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          })
-        : useVercelProxy
-          ? await fetch('/api/worker-proxy', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                workerUrl: cleanUrl,
-                workerSecret: workerConfig.workerSecret.trim(),
-                payload,
-              }),
-            })
-          : await fetch(`${cleanUrl}/submit`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                ...(workerConfig.workerSecret.trim()
-                  ? { Authorization: `Bearer ${workerConfig.workerSecret.trim()}` }
-                  : {}),
-              },
-              body: JSON.stringify(payload),
-            })
-
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        throw new Error(data.error || `Gagal kirim (${res.status})`)
-      }
-
-      // Poll until cloud runner or custom worker finishes submitting
-      if (data.jobId) {
-        let finished = false
-        const maxAttempts = useCloudRunner ? 48 : 40
-        const intervalMs = useCloudRunner ? 2500 : 1500
-        for (let attempt = 0; attempt < maxAttempts; attempt++) {
-          await new Promise((r) => window.setTimeout(r, intervalMs))
-          const statusUrl = useCloudRunner
-            ? `/api/auto-submit?jobId=${encodeURIComponent(data.jobId)}`
-            : useVercelProxy
-              ? `/api/worker-proxy?workerUrl=${encodeURIComponent(cleanUrl)}&jobId=${encodeURIComponent(data.jobId)}`
-              : `${cleanUrl}/status/${data.jobId}`
-          const statusRes = await fetch(statusUrl)
-          const statusData = await statusRes.json().catch(() => ({}))
-          if (statusData.status === 'done') {
-            finished = true
-            break
-          }
-          if (statusData.status === 'error') {
-            throw new Error(statusData.error || 'Gagal mengirim ke Google Form')
-          }
-        }
-        if (!finished) {
-          throw new Error('Timeout menunggu konfirmasi Google Form')
-        }
-      }
-
+      onRecordSubmitted(tanggal, jenisIbadah, waktu, 'auto')
       if (activeBatchId) onMarkBatchSent(activeBatchId)
       setAutoStatus({
         type: 'success',
-        message: 'Berhasil dikirim otomatis ke Google Form!',
+        message: 'Berhasil dikirim otomatis & tercentang di Jadwal!',
       })
     } catch (err) {
       setAutoStatus({
@@ -413,6 +355,14 @@ export function SubmissionSheet({
 
       {/* Final Actions */}
       <div className="flex flex-col gap-2">
+        {alreadyRecorded && (
+          <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs font-medium text-amber-400">
+            Catatan: <strong>{jenisIbadah}</strong> pada{' '}
+            <span className="font-mono-nums">{tanggal}</span> sudah tercentang
+            di Jadwal (sudah pernah dikirim).
+          </div>
+        )}
+
         <motion.button
           type="button"
           disabled={autoSubmitting}

@@ -8,8 +8,15 @@ import {
   CheckCircle2,
   Trash2,
   Send,
+  RefreshCw,
 } from 'lucide-react'
-import type { LocationInfo, ProcessedPhoto } from '../types/ibadah'
+import type {
+  LocationInfo,
+  PrayerType,
+  ProcessedPhoto,
+  StudentProfile,
+  WorkerConfig,
+} from '../types/ibadah'
 import { readPhotoExif } from '../lib/exifReader'
 import { reverseGeocode } from '../lib/locationService'
 import {
@@ -23,28 +30,46 @@ import {
   markDuplicatePrayers,
   type BatchPhotoItem,
 } from '../lib/batchAnalyzer'
+import { submitPrayerAutomatically } from '../lib/autoSubmitClient'
+import type { PrayerHistoryMap } from '../lib/historyService'
 import { motionTokens, springs } from '../lib/motionTokens'
 
 interface GalleryPickerProps {
-  note: string
+  profile: StudentProfile
+  workerConfig: WorkerConfig
+  history: PrayerHistoryMap
   batchItems: BatchPhotoItem[]
   onUpdateBatch: (items: BatchPhotoItem[]) => void
   onSelectForSubmit: (item: BatchPhotoItem) => void
+  onRecordSubmitted: (
+    tanggal: string,
+    jenisIbadah: PrayerType,
+    waktu: string,
+    source: 'auto' | 'manual'
+  ) => void
 }
 
 export function GalleryPicker({
-  note,
+  profile,
+  workerConfig,
+  history,
   batchItems,
   onUpdateBatch,
   onSelectForSubmit,
+  onRecordSubmitted,
 }: GalleryPickerProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [applyWatermark, setApplyWatermark] = useState(false)
   const [useAi, setUseAi] = useState(true)
-  const [hideDuplicates, setHideDuplicates] = useState(true)
+  const [onlyPendingUnique, setOnlyPendingUnique] = useState(true)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(
     null
   )
+  const [batchSending, setBatchSending] = useState<{
+    current: number
+    total: number
+    label: string
+  } | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const processSingleFile = async (
@@ -65,7 +90,7 @@ export function GalleryPicker({
       canvas = await renderPhotoWithWatermark(img, {
         location,
         capturedAt: exif.capturedAt,
-        note: note || 'Captured by GPS Map Camera',
+        note: profile.customNote || 'Captured by GPS Map Camera',
       })
     } else {
       canvas = document.createElement('canvas')
@@ -107,7 +132,6 @@ export function GalleryPicker({
     const newItems: BatchPhotoItem[] = []
     let failedCount = 0
 
-    // Process in batches of 3 to keep iPhone Safari memory stable
     const concurrency = 3
     for (let i = 0; i < files.length; i += concurrency) {
       const slice = files.slice(i, i + concurrency)
@@ -132,21 +156,71 @@ export function GalleryPicker({
       setErrorMsg(`${failedCount} file gagal dibaca (pastikan format gambar valid).`)
     }
 
-    const merged = markDuplicatePrayers([...batchItems, ...newItems])
+    const merged = markDuplicatePrayers([...batchItems, ...newItems], history)
     onUpdateBatch(merged)
     setProgress(null)
     if (inputRef.current) inputRef.current.value = ''
 
-    // If only 1 photo was picked, jump directly to Kirim Form
     if (files.length === 1 && newItems.length === 1) {
       onSelectForSubmit(merged[merged.length - 1])
     }
   }
 
-  const duplicateTotal = batchItems.filter((item) => item.isDuplicate).length
-  const visibleItems = hideDuplicates
-    ? batchItems.filter((item) => !item.isDuplicate)
-    : batchItems
+  const annotatedItems = markDuplicatePrayers(batchItems, history)
+  const skippedCount = annotatedItems.filter(
+    (item) => item.isDuplicate || item.alreadySubmitted
+  ).length
+  const eligibleItems = annotatedItems.filter(
+    (item) => !item.isDuplicate && !item.alreadySubmitted
+  )
+  const visibleItems = onlyPendingUnique ? eligibleItems : annotatedItems
+
+  const handleSendAllEligible = async () => {
+    if (batchSending || eligibleItems.length === 0) return
+    if (!profile.namaSiswa.trim()) {
+      setErrorMsg('Isi Nama Siswa terlebih dahulu di tab Kirim sebelum kirim massal.')
+      return
+    }
+
+    setErrorMsg(null)
+    let working = [...annotatedItems]
+
+    for (let i = 0; i < eligibleItems.length; i++) {
+      const target = eligibleItems[i]
+      setBatchSending({
+        current: i + 1,
+        total: eligibleItems.length,
+        label: `${target.jenisIbadah} · ${target.tanggal}`,
+      })
+
+      try {
+        await submitPrayerAutomatically({
+          profile,
+          tanggal: target.tanggal,
+          waktu: target.waktu,
+          jenisIbadah: target.jenisIbadah,
+          photoDataUrl: target.photo.dataUrl,
+          fileName: target.photo.fileName,
+          workerConfig,
+        })
+
+        onRecordSubmitted(target.tanggal, target.jenisIbadah, target.waktu, 'auto')
+        working = working.map((it) =>
+          it.id === target.id ? { ...it, sent: true, alreadySubmitted: true } : it
+        )
+        onUpdateBatch(working)
+      } catch (err) {
+        setErrorMsg(
+          `Berhenti pada ${target.jenisIbadah} (${target.tanggal}): ${
+            err instanceof Error ? err.message : 'Gagal kirim'
+          }`
+        )
+        break
+      }
+    }
+
+    setBatchSending(null)
+  }
 
   return (
     <div className="flex flex-col gap-3.5 pb-4">
@@ -164,7 +238,7 @@ export function GalleryPicker({
         htmlFor="gallery-photo-input"
         whileTap={{ scale: motionTokens.scale.press }}
         transition={springs.snappy}
-        className="flex min-h-[168px] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-[var(--accent)]/45 bg-[var(--bg-surface)] p-5 text-center transition-colors hover:border-[var(--accent)]"
+        className="flex min-h-[156px] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-[var(--accent)]/45 bg-[var(--bg-surface)] p-5 text-center transition-colors hover:border-[var(--accent)]"
       >
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
           <ImagePlus className="h-6 w-6" />
@@ -176,8 +250,8 @@ export function GalleryPicker({
               : 'Import 1 atau Banyak Foto (50–100+)'}
           </p>
           <p className="text-xs text-[var(--text-muted)]">
-            Otomatis baca waktu EXIF + AI, kompres ≤ 1 MB, &amp; filter sholat
-            ganda di tanggal sama.
+            Otomatis saring foto ganda &amp; lewati sholat yang sudah pernah
+            terkirim di Jadwal.
           </p>
         </div>
 
@@ -203,8 +277,7 @@ export function GalleryPicker({
                 Analisis AI Gemini (Baca Watermark &amp; Validasi)
               </p>
               <p className="text-[10.5px] text-[var(--text-muted)]">
-                Membaca teks tanggal/jam di foto aplikasi lain &amp; cek foto
-                sholat
+                Membaca teks tanggal/jam di foto aplikasi lain
               </p>
             </div>
           </div>
@@ -244,30 +317,58 @@ export function GalleryPicker({
         </div>
       )}
 
-      {/* Batch Queue + Duplicate Filter */}
-      {batchItems.length > 0 && (
+      {/* Batch Queue + Anti-Double Filter + Auto Batch Send */}
+      {annotatedItems.length > 0 && (
         <section className="space-y-2.5">
+          {eligibleItems.length > 0 && (
+            <motion.button
+              type="button"
+              disabled={Boolean(batchSending)}
+              onClick={() => void handleSendAllEligible()}
+              whileTap={{ scale: motionTokens.scale.press }}
+              transition={springs.snappy}
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-xs font-bold text-[var(--accent-fg)] shadow-lg disabled:opacity-65"
+            >
+              {batchSending ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  <span>
+                    Mengirim {batchSending.current}/{batchSending.total}:{' '}
+                    {batchSending.label}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  <span>
+                    Kirim Semua Otomatis ({eligibleItems.length} Foto Siap)
+                  </span>
+                </>
+              )}
+            </motion.button>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-semibold text-[var(--text-primary)]">
-              Antrian Foto ({visibleItems.length} unik
-              {duplicateTotal > 0 ? ` · ${duplicateTotal} duplikat` : ''})
+              {eligibleItems.length} siap kirim
+              {skippedCount > 0 ? ` · ${skippedCount} dilewati` : ''}
             </div>
 
             <div className="flex items-center gap-1.5">
-              {duplicateTotal > 0 && (
+              {skippedCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setHideDuplicates((v) => !v)}
+                  onClick={() => setOnlyPendingUnique((v) => !v)}
                   className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
-                    hideDuplicates
+                    onlyPendingUnique
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
                   }`}
                 >
                   <Filter className="h-3 w-3" />
                   <span>
-                    {hideDuplicates
-                      ? `Duplikat Disembunyikan (${duplicateTotal})`
+                    {onlyPendingUnique
+                      ? `Filter Aktif (${skippedCount} Skip)`
                       : 'Tampilkan Semua'}
                   </span>
                 </button>
@@ -285,59 +386,60 @@ export function GalleryPicker({
           </div>
 
           <div className="space-y-2">
-            {visibleItems.map((item) => (
-              <div
-                key={item.id}
-                className={`flex items-center gap-3 rounded-xl border p-2.5 ${
-                  item.isDuplicate
-                    ? 'border-amber-400/40 bg-amber-400/5'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
-                }`}
-              >
-                <img
-                  src={item.photo.dataUrl}
-                  alt={item.jenisIbadah}
-                  className="h-16 w-14 shrink-0 rounded-lg object-cover"
-                />
+            {visibleItems.map((item) => {
+              const isSkipped = item.isDuplicate || item.alreadySubmitted
+              return (
+                <div
+                  key={item.id}
+                  className={`flex items-center gap-3 rounded-xl border p-2.5 ${
+                    isSkipped
+                      ? 'border-amber-400/35 bg-amber-400/5 opacity-80'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                  }`}
+                >
+                  <img
+                    src={item.photo.dataUrl}
+                    alt={item.jenisIbadah}
+                    className="h-16 w-14 shrink-0 rounded-lg object-cover"
+                  />
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
-                      {item.jenisIbadah}
-                    </span>
-                    <span className="font-mono-nums text-[11px] text-[var(--text-primary)]">
-                      {item.tanggal} · {item.waktu}
-                    </span>
-                    {item.duplicateCount > 1 && (
-                      <span className="rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
-                        {item.isDuplicate
-                          ? 'Duplikat'
-                          : `${item.duplicateCount}x di hari ini`}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                        {item.jenisIbadah}
                       </span>
-                    )}
-                    {item.sent && (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[var(--accent)]">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Terkirim
+                      <span className="font-mono-nums text-[11px] text-[var(--text-primary)]">
+                        {item.tanggal} · {item.waktu}
                       </span>
-                    )}
+                      {item.alreadySubmitted && (
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Sudah Terkirim
+                        </span>
+                      )}
+                      {item.isDuplicate && !item.alreadySubmitted && (
+                        <span className="rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
+                          Duplikat (Skip)
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="truncate text-[10.5px] text-[var(--text-muted)]">
+                      {item.aiReason || item.detectionReason}
+                    </p>
                   </div>
 
-                  <p className="truncate text-[10.5px] text-[var(--text-muted)]">
-                    {item.aiReason || item.detectionReason}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onSelectForSubmit(item)}
+                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)]"
+                  >
+                    <Send className="h-3 w-3 text-[var(--accent)]" />
+                    <span>Detail</span>
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectForSubmit(item)}
-                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl bg-[var(--accent)] px-3 text-[11px] font-bold text-[var(--accent-fg)]"
-                >
-                  <Send className="h-3 w-3" />
-                  <span>Kirim</span>
-                </button>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </section>
       )}

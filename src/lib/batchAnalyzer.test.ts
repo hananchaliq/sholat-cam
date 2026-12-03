@@ -37,4 +37,20 @@ describe('markDuplicatePrayers', () => {
     expect(result[2].isDuplicate).toBe(false)
     expect(result[2].duplicateCount).toBe(1)
   })
+
+  it('flags photo as alreadySubmitted when prayer is recorded in history', () => {
+    const items: BatchPhotoItem[] = [
+      buildBatchItemFromPhoto('1', makePhoto(new Date(2026, 11, 2, 15, 20)), true),
+      buildBatchItemFromPhoto('2', makePhoto(new Date(2026, 11, 2, 18, 10)), true),
+    ]
+
+    const result = markDuplicatePrayers(items, {
+      '2026-12-02': {
+        ASHAR: { sentAt: '2026-12-02T08:30:00Z', waktu: '15:20', source: 'auto' },
+      },
+    })
+
+    expect(result[0].alreadySubmitted).toBe(true)
+    expect(result[1].alreadySubmitted).toBe(false)
+  })
 })
