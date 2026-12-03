@@ -356,7 +356,7 @@ export function SubmissionSheet({
       {/* Final Actions */}
       <div className="flex flex-col gap-2">
         {alreadyRecorded && (
-          <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs font-medium text-amber-400">
+          <div className="rounded-xl border border-emerald-600/40 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-500">
             Catatan: <strong>{jenisIbadah}</strong> pada{' '}
             <span className="font-mono-nums">{tanggal}</span> sudah tercentang
             di Jadwal (sudah pernah dikirim).
@@ -388,10 +388,10 @@ export function SubmissionSheet({
         {autoStatus && (
           <div
             role="status"
-            className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+            className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
               autoStatus.type === 'success'
-                ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
-                : 'border-amber-400/40 bg-amber-400/10 text-amber-400'
+                ? 'border-emerald-600/40 bg-emerald-500/15 text-emerald-500'
+                : 'border-red-800/50 bg-red-900/15 text-red-600'
             }`}
           >
             {autoStatus.message}

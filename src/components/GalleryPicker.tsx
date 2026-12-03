@@ -310,7 +310,7 @@ export function GalleryPicker({
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-400"
+          className="flex items-start gap-2 rounded-xl border border-red-800/50 bg-red-900/15 p-3 text-xs font-semibold text-red-600"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
