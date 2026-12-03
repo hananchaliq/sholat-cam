@@ -208,49 +208,58 @@ export async function renderPhotoWithWatermark(
   const gap = Math.round(pad * 0.7)
   const cardRadius = Math.round(pad * 0.85)
 
-  // Top-left: SholatCam forest-emerald camera icon
-  const iconSize = Math.round(canvas.width * 0.085)
-  const iconImg = await loadTileImage('/icon-192.png')
-  if (iconImg) {
-    ctx.save()
-    drawRoundedRect(ctx, pad, pad, iconSize, iconSize, Math.round(iconSize * 0.24))
-    ctx.clip()
-    ctx.drawImage(iconImg, pad, pad, iconSize, iconSize)
-    ctx.restore()
-  }
-
-  // Top-right: sholat.naan.my.id Dark Frosted Liquid Glass pill
+  // Top-left combined pill: SholatCam icon + sholat.naan.my.id
   const siteFontSize = Math.max(11, Math.round(canvas.width * 0.022))
   ctx.font = `600 ${siteFontSize}px "Plus Jakarta Sans", sans-serif`
   const siteText = 'sholat.naan.my.id'
-  const sitePillW = Math.round(ctx.measureText(siteText).width + pad * 1.4)
-  const sitePillH = Math.round(siteFontSize * 1.9)
-  const sitePillX = canvas.width - pad - sitePillW
+  const iconSize = Math.round(siteFontSize * 1.9)
+  const pillPad = Math.round(pad * 0.4)
+  const sitePillW = Math.round(
+    pillPad + iconSize + pillPad * 0.9 + ctx.measureText(siteText).width + pillPad * 1.4
+  )
+  const sitePillH = iconSize + pillPad * 2
+  const sitePillX = pad
   const sitePillY = pad
 
-  ctx.save()
-  drawRoundedRect(ctx, sitePillX, sitePillY, sitePillW, sitePillH, Math.round(sitePillH * 0.5))
-  ctx.clip()
-  ctx.filter = 'blur(12px) saturate(1.2)'
-  ctx.drawImage(canvas, 0, 0)
-  ctx.filter = 'none'
-  ctx.fillStyle = 'rgba(24, 28, 32, 0.68)'
-  ctx.fillRect(sitePillX, sitePillY, sitePillW, sitePillH)
-  ctx.restore()
+  drawFrostedGlassRect(
+    ctx,
+    canvas,
+    sitePillX,
+    sitePillY,
+    sitePillW,
+    sitePillH,
+    Math.round(sitePillH * 0.5)
+  )
 
   ctx.save()
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)'
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
   ctx.lineWidth = Math.max(1.2, canvas.width * 0.0016)
   drawRoundedRect(ctx, sitePillX, sitePillY, sitePillW, sitePillH, Math.round(sitePillH * 0.5))
   ctx.stroke()
+
+  const iconImg = await loadTileImage('/icon-192.png')
+  if (iconImg) {
+    const ix = sitePillX + pillPad
+    const iy = sitePillY + pillPad
+    ctx.save()
+    drawRoundedRect(ctx, ix, iy, iconSize, iconSize, Math.round(iconSize * 0.28))
+    ctx.clip()
+    ctx.drawImage(iconImg, ix, iy, iconSize, iconSize)
+    ctx.restore()
+  }
+
   ctx.fillStyle = '#FFFFFF'
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.65)'
-  ctx.shadowBlur = 4
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.78)'
+  ctx.shadowBlur = 6
   ctx.shadowOffsetY = 1
   ctx.font = `600 ${siteFontSize}px "Plus Jakarta Sans", sans-serif`
   ctx.textBaseline = 'middle'
-  ctx.textAlign = 'center'
-  ctx.fillText(siteText, sitePillX + sitePillW / 2, sitePillY + sitePillH / 2)
+  ctx.textAlign = 'left'
+  ctx.fillText(
+    siteText,
+    sitePillX + pillPad + iconSize + pillPad * 0.9,
+    sitePillY + sitePillH / 2
+  )
   ctx.restore()
 
   const glassX = pad
@@ -260,30 +269,19 @@ export async function renderPhotoWithWatermark(
   const badgeX = glassX + glassW - badgeW
   const badgeY = bottomY - badgeH - Math.round(pad * 0.35)
 
-  // Dark Frosted Liquid Glass pill badge ("GPS Map Hanan")
-  ctx.save()
-  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, Math.round(badgeH * 0.5))
-  ctx.clip()
-  ctx.filter = 'blur(14px) saturate(1.2)'
-  ctx.drawImage(canvas, 0, 0)
-  ctx.filter = 'none'
-  const badgeGrad = ctx.createLinearGradient(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH)
-  badgeGrad.addColorStop(0, 'rgba(24, 28, 32, 0.72)')
-  badgeGrad.addColorStop(1, 'rgba(18, 22, 26, 0.62)')
-  ctx.fillStyle = badgeGrad
-  ctx.fillRect(badgeX, badgeY, badgeW, badgeH)
-  ctx.restore()
+  // Translucent white frosted Liquid Glass pill badge ("GPS Map Hanan")
+  drawFrostedGlassRect(ctx, canvas, badgeX, badgeY, badgeW, badgeH, Math.round(badgeH * 0.5))
 
   ctx.save()
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'
   ctx.lineWidth = Math.max(1.2, canvas.width * 0.0018)
   drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, Math.round(badgeH * 0.5))
   ctx.stroke()
 
   const badgeFontSize = Math.max(11, Math.round(badgeH * 0.48))
   ctx.fillStyle = '#FFFFFF'
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.65)'
-  ctx.shadowBlur = 4
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.78)'
+  ctx.shadowBlur = 6
   ctx.shadowOffsetY = 1
   ctx.font = `600 ${badgeFontSize}px "Plus Jakarta Sans", sans-serif`
   ctx.textBaseline = 'middle'
@@ -291,21 +289,8 @@ export async function renderPhotoWithWatermark(
   ctx.fillText('GPS Map Hanan', badgeX + badgeW / 2, badgeY + badgeH / 2)
   ctx.restore()
 
-  // Main Dark Frosted Liquid Glass container (dark gray blur + edge specular rim)
-  ctx.save()
-  drawRoundedRect(ctx, glassX, bottomY, glassW, cardHeight, cardRadius)
-  ctx.clip()
-  ctx.filter = 'blur(16px) saturate(1.25)'
-  ctx.drawImage(canvas, 0, 0)
-  ctx.filter = 'none'
-
-  const glassGrad = ctx.createLinearGradient(glassX, bottomY, glassX + glassW, bottomY + cardHeight)
-  glassGrad.addColorStop(0, 'rgba(28, 32, 36, 0.72)')
-  glassGrad.addColorStop(0.5, 'rgba(20, 24, 28, 0.64)')
-  glassGrad.addColorStop(1, 'rgba(28, 32, 36, 0.70)')
-  ctx.fillStyle = glassGrad
-  ctx.fillRect(glassX, bottomY, glassW, cardHeight)
-  ctx.restore()
+  // Main Translucent White Frosted Liquid Glass container
+  drawFrostedGlassRect(ctx, canvas, glassX, bottomY, glassW, cardHeight, cardRadius)
 
   // Specular outer rim & top-left inner highlight (iOS Liquid Glass edge)
   ctx.save()
