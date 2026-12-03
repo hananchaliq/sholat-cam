@@ -3,28 +3,70 @@ import type { LocationInfo } from '../types/ibadah'
 export function getCurrentCoordinates(): Promise<{
   latitude: number
   longitude: number
+  accuracy?: number
 }> {
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) {
       reject(new Error('Geolocation tidak didukung di browser ini'))
       return
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
+
+    let best: GeolocationPosition | null = null
+    let settled = false
+
+    const finish = () => {
+      if (settled) return
+      settled = true
+      navigator.geolocation.clearWatch(watchId)
+      window.clearTimeout(timer)
+      if (best) {
         resolve({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
+          latitude: best.coords.latitude,
+          longitude: best.coords.longitude,
+          accuracy: Math.round(best.coords.accuracy),
         })
+      }
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (!best || pos.coords.accuracy < best.coords.accuracy) {
+          best = pos
+        }
+        // Lock immediately once GPS accuracy is <= 15 meters
+        if (pos.coords.accuracy <= 15) {
+          finish()
+        }
       },
       (err) => {
-        reject(new Error(err.message || 'Izin lokasi ditolak'))
+        if (best) {
+          finish()
+          return
+        }
+        if (!settled) {
+          settled = true
+          window.clearTimeout(timer)
+          navigator.geolocation.clearWatch(watchId)
+          reject(new Error(err.message || 'Izin lokasi ditolak'))
+        }
       },
       {
         enableHighAccuracy: true,
         timeout: 12000,
-        maximumAge: 30000,
+        maximumAge: 0,
       }
     )
+
+    // Give GPS up to 5.5s to refine accuracy before returning best reading
+    const timer = window.setTimeout(() => {
+      if (best) {
+        finish()
+      } else if (!settled) {
+        settled = true
+        navigator.geolocation.clearWatch(watchId)
+        reject(new Error('Waktu tunggu GPS habis, coba lagi di area terbuka'))
+      }
+    }, 5500)
   })
 }
 
@@ -47,7 +89,7 @@ export async function reverseGeocode(
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
       latitude
-    )}&lon=${encodeURIComponent(longitude)}&accept-language=id`
+    )}&lon=${encodeURIComponent(longitude)}&zoom=18&addressdetails=1&accept-language=id`
 
     const response = await fetch(url, {
       headers: {

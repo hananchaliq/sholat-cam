@@ -183,7 +183,7 @@ export async function renderPhotoWithWatermark(
   ctx.font = `600 ${badgeFontSize}px "Plus Jakarta Sans", sans-serif`
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'center'
-  ctx.fillText('GPS Map Camera', badgeX + badgeW / 2, badgeY + badgeH / 2)
+  ctx.fillText('GPS Map Hanan', badgeX + badgeW / 2, badgeY + badgeH / 2)
   ctx.restore()
 
   // Main Clear Liquid Glass container (frosted refraction + edge specular rim)
@@ -292,7 +292,7 @@ export async function renderPhotoWithWatermark(
     ? `Lat ${options.location.latitude.toFixed(6)}, Long ${options.location.longitude.toFixed(6)}`
     : 'Lat -, Long -'
   const timeText = formatWatermarkTimestamp(options.capturedAt)
-  const noteText = `Note : ${options.note || 'Captured by GPS Map Camera'}`
+  const noteText = `Note : ${options.note || 'Captured by GPS Map Hanan'}`
 
   ctx.save()
   ctx.textAlign = 'left'

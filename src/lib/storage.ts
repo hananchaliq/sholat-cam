@@ -8,7 +8,7 @@ export const DEFAULT_PROFILE: StudentProfile = {
   namaSiswa: '',
   kelas: '',
   jenisKelamin: '',
-  customNote: 'Captured by GPS Map Camera',
+  customNote: 'Captured by GPS Map Hanan',
 }
 
 export const DEFAULT_MAPPING: FormEntryMapping = {

@@ -310,7 +310,7 @@ export function CameraViewfinder({
                 textShadow: '0 1px 2px rgba(0,0,0,0.65)',
               }}
             >
-              GPS Map Camera
+              GPS Map Hanan
             </span>
 
             <div
@@ -373,7 +373,7 @@ export function CameraViewfinder({
                   {formatWatermarkTimestamp(now)}
                 </p>
                 <p className="truncate text-[9.5px] text-white/90">
-                  Note : {note || 'Captured by GPS Map Camera'}
+                  Note : {note || 'Captured by GPS Map Hanan'}
                 </p>
               </div>
             </div>
