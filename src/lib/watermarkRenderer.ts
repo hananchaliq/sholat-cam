@@ -7,6 +7,7 @@ interface WatermarkOptions {
   capturedAt: Date
   note: string
   zoomFactor?: number
+  aspectRatio?: '1:1' | '3:4' | '9:16'
 }
 
 function loadTileImage(url: string): Promise<HTMLImageElement | null> {
@@ -118,28 +119,47 @@ export async function renderPhotoWithWatermark(
   source: HTMLVideoElement | HTMLImageElement,
   options: WatermarkOptions
 ): Promise<HTMLCanvasElement> {
-  const srcWidth =
+  const rawW =
     source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth
-  const srcHeight =
+  const rawH =
     source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight
 
+  const targetRatio =
+    options.aspectRatio === '1:1'
+      ? 1
+      : options.aspectRatio === '9:16'
+        ? 9 / 16
+        : 3 / 4
+
+  let outW = rawW || 1080
+  let outH = Math.round(outW / targetRatio)
+  if (rawH && outH > rawH) {
+    outH = rawH
+    outW = Math.round(outH * targetRatio)
+  }
+
   const canvas = document.createElement('canvas')
-  canvas.width = srcWidth || 1080
-  canvas.height = srcHeight || 1440
+  canvas.width = outW
+  canvas.height = outH
 
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D context tidak tersedia')
 
   const zoom = Math.max(1, options.zoomFactor ?? 1)
-  if (zoom > 1 && srcWidth > 0 && srcHeight > 0) {
-    const cropW = srcWidth / zoom
-    const cropH = srcHeight / zoom
-    const cropX = (srcWidth - cropW) / 2
-    const cropY = (srcHeight - cropH) / 2
-    ctx.drawImage(source, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height)
+  const srcAspect = (rawW || 1) / (rawH || 1)
+  let baseCropW = rawW || outW
+  let baseCropH = rawH || outH
+  if (srcAspect > targetRatio) {
+    baseCropW = Math.round(baseCropH * targetRatio)
   } else {
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
+    baseCropH = Math.round(baseCropW / targetRatio)
   }
+
+  const cropW = baseCropW / zoom
+  const cropH = baseCropH / zoom
+  const cropX = ((rawW || outW) - cropW) / 2
+  const cropY = ((rawH || outH) - cropH) / 2
+  ctx.drawImage(source, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height)
 
   const pad = Math.round(canvas.width * 0.022)
   const cardHeight = Math.round(canvas.height * 0.21)
@@ -155,16 +175,16 @@ export async function renderPhotoWithWatermark(
   const badgeX = glassX + glassW - badgeW
   const badgeY = bottomY - badgeH - Math.round(pad * 0.35)
 
-  // Clear Liquid Glass pill badge ("GPS Map Camera")
+  // Dark Frosted Liquid Glass pill badge ("GPS Map Hanan")
   ctx.save()
   drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, Math.round(badgeH * 0.5))
   ctx.clip()
-  ctx.filter = 'blur(10px) saturate(1.3)'
+  ctx.filter = 'blur(14px) saturate(1.2)'
   ctx.drawImage(canvas, 0, 0)
   ctx.filter = 'none'
   const badgeGrad = ctx.createLinearGradient(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH)
-  badgeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.24)')
-  badgeGrad.addColorStop(1, 'rgba(255, 255, 255, 0.08)')
+  badgeGrad.addColorStop(0, 'rgba(24, 28, 32, 0.72)')
+  badgeGrad.addColorStop(1, 'rgba(18, 22, 26, 0.62)')
   ctx.fillStyle = badgeGrad
   ctx.fillRect(badgeX, badgeY, badgeW, badgeH)
   ctx.restore()
@@ -186,18 +206,18 @@ export async function renderPhotoWithWatermark(
   ctx.fillText('GPS Map Hanan', badgeX + badgeW / 2, badgeY + badgeH / 2)
   ctx.restore()
 
-  // Main Clear Liquid Glass container (frosted refraction + edge specular rim)
+  // Main Dark Frosted Liquid Glass container (dark gray blur + edge specular rim)
   ctx.save()
   drawRoundedRect(ctx, glassX, bottomY, glassW, cardHeight, cardRadius)
   ctx.clip()
-  ctx.filter = 'blur(12px) saturate(1.35)'
+  ctx.filter = 'blur(16px) saturate(1.25)'
   ctx.drawImage(canvas, 0, 0)
   ctx.filter = 'none'
 
   const glassGrad = ctx.createLinearGradient(glassX, bottomY, glassX + glassW, bottomY + cardHeight)
-  glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.22)')
-  glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.06)')
-  glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0.16)')
+  glassGrad.addColorStop(0, 'rgba(28, 32, 36, 0.72)')
+  glassGrad.addColorStop(0.5, 'rgba(20, 24, 28, 0.64)')
+  glassGrad.addColorStop(1, 'rgba(28, 32, 36, 0.70)')
   ctx.fillStyle = glassGrad
   ctx.fillRect(glassX, bottomY, glassW, cardHeight)
   ctx.restore()

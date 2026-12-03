@@ -27,7 +27,9 @@ interface CameraViewfinderProps {
   onSwitchToGallery: () => void
 }
 
-const ZOOM_PRESETS = [1, 1.5, 2, 3] as const
+const ZOOM_PRESETS = [0.5, 1, 1.5, 2, 3] as const
+const ASPECT_OPTIONS = ['1:1', '3:4', '9:16'] as const
+type AspectRatioOption = (typeof ASPECT_OPTIONS)[number]
 
 export function CameraViewfinder({
   note,
@@ -44,7 +46,11 @@ export function CameraViewfinder({
   const [flashVisible, setFlashVisible] = useState(false)
 
   const [zoom, setZoom] = useState(1)
+  const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('1:1')
   const [hardwareZoomMax, setHardwareZoomMax] = useState<number | null>(null)
+  const [hardwareZoomMin, setHardwareZoomMin] = useState<number>(1)
+  const pinchStartDistRef = useRef<number | null>(null)
+  const pinchStartZoomRef = useRef<number>(1)
 
   const [location, setLocation] = useState<LocationInfo | null>(null)
   const [locAccuracy, setLocAccuracy] = useState<number | null>(null)
@@ -112,6 +118,7 @@ export function CameraViewfinder({
         }
         if (caps.zoom && caps.zoom.max > 1) {
           setHardwareZoomMax(Math.min(4, caps.zoom.max))
+          setHardwareZoomMin(caps.zoom.min ?? 1)
         }
       }
 
@@ -143,7 +150,7 @@ export function CameraViewfinder({
   useEffect(() => {
     const track = streamRef.current?.getVideoTracks()[0]
     if (!track || !hardwareZoomMax) return
-    const clamped = Math.min(zoom, hardwareZoomMax)
+    const clamped = Math.max(hardwareZoomMin, Math.min(zoom, hardwareZoomMax))
     track
       .applyConstraints({
         advanced: [{ zoom: clamped } as MediaTrackConstraintSet],
@@ -151,9 +158,33 @@ export function CameraViewfinder({
       .catch(() => {
         // Fallback to digital zoom transparently
       })
-  }, [zoom, hardwareZoomMax])
+  }, [zoom, hardwareZoomMax, hardwareZoomMin])
 
-  const digitalPreviewScale = hardwareZoomMax ? 1 : zoom
+  const digitalPreviewScale = hardwareZoomMax ? 1 : Math.max(1, zoom)
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX
+      const dy = e.touches[0].clientY - e.touches[1].clientY
+      pinchStartDistRef.current = Math.hypot(dx, dy)
+      pinchStartZoomRef.current = zoom
+    }
+  }
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2 && pinchStartDistRef.current) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX
+      const dy = e.touches[0].clientY - e.touches[1].clientY
+      const dist = Math.hypot(dx, dy)
+      const ratio = dist / pinchStartDistRef.current
+      const nextZoom = Math.min(4, Math.max(0.5, Number((pinchStartZoomRef.current * ratio).toFixed(2))))
+      setZoom(nextZoom)
+    }
+  }
+
+  const handleTouchEnd = () => {
+    pinchStartDistRef.current = null
+  }
 
   const handleCapture = async () => {
     const video = videoRef.current
@@ -168,8 +199,9 @@ export function CameraViewfinder({
       const watermarkedCanvas = await renderPhotoWithWatermark(video, {
         location,
         capturedAt,
-        note: note || 'Captured by GPS Map Camera',
+        note: note || 'Captured by GPS Map Hanan',
         zoomFactor: digitalPreviewScale,
+        aspectRatio,
       })
       const compressed = await compressCanvasToMaxBytes(watermarkedCanvas)
 
@@ -190,10 +222,22 @@ export function CameraViewfinder({
     }
   }
 
+  const aspectClass =
+    aspectRatio === '1:1'
+      ? 'aspect-square'
+      : aspectRatio === '9:16'
+        ? 'aspect-[9/16]'
+        : 'aspect-[3/4]'
+
   return (
     <div className="flex flex-col gap-3">
       {/* Viewfinder frame */}
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[#070A09]">
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className={`relative ${aspectClass} w-full touch-none overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[#070A09] transition-[aspect-ratio] duration-200`}
+      >
         {!cameraError ? (
           <video
             ref={videoRef}
@@ -260,6 +304,23 @@ export function CameraViewfinder({
             </span>
           </button>
 
+          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-black/60 p-0.5 backdrop-blur-md">
+            {ASPECT_OPTIONS.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setAspectRatio(opt)}
+                className={`font-mono-nums min-h-[28px] rounded-full px-2 text-[10px] font-semibold transition-colors ${
+                  aspectRatio === opt
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                    : 'text-white/80 hover:text-white'
+                }`}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             aria-label="Ganti kamera depan/belakang"
@@ -307,11 +368,11 @@ export function CameraViewfinder({
               className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-tight text-white backdrop-blur-md"
               style={{
                 background:
-                  'linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 100%)',
-                border: '1px solid rgba(255,255,255,0.42)',
+                  'linear-gradient(135deg, rgba(24,28,32,0.72) 0%, rgba(18,22,26,0.62) 100%)',
+                border: '1px solid rgba(255,255,255,0.4)',
                 boxShadow:
-                  'inset 0 1px 0 rgba(255,255,255,0.5), 0 4px 14px rgba(0,0,0,0.28)',
-                textShadow: '0 1px 2px rgba(0,0,0,0.65)',
+                  'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 14px rgba(0,0,0,0.35)',
+                textShadow: '0 1px 2px rgba(0,0,0,0.75)',
               }}
             >
               GPS Map Hanan
@@ -321,10 +382,10 @@ export function CameraViewfinder({
               className="flex w-full items-stretch gap-2.5 rounded-2xl p-2 text-left backdrop-blur-md"
               style={{
                 background:
-                  'linear-gradient(135deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 48%, rgba(255,255,255,0.14) 100%)',
+                  'linear-gradient(135deg, rgba(28,32,36,0.72) 0%, rgba(20,24,28,0.64) 50%, rgba(28,32,36,0.70) 100%)',
                 border: '1px solid rgba(255,255,255,0.38)',
                 boxShadow:
-                  'inset 0 1px 0 rgba(255,255,255,0.55), inset 1px 0 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(255,255,255,0.14), 0 10px 28px rgba(0,0,0,0.34)',
+                  'inset 0 1px 0 rgba(255,255,255,0.5), inset 1px 0 0 rgba(255,255,255,0.25), inset 0 -1px 0 rgba(255,255,255,0.12), 0 10px 28px rgba(0,0,0,0.4)',
               }}
             >
               <div className="relative flex w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/45 bg-[#1C2822] shadow-inner">
@@ -416,7 +477,7 @@ export function CameraViewfinder({
           <button
             type="button"
             aria-label="Zoom out"
-            onClick={() => setZoom((z) => Math.max(1, Number((z - 0.5).toFixed(1))))}
+            onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.5).toFixed(1))))}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             <ZoomOut className="h-4 w-4" />
@@ -424,7 +485,7 @@ export function CameraViewfinder({
           <input
             type="range"
             aria-label="Atur zoom kamera"
-            min={1}
+            min={0.5}
             max={4}
             step={0.1}
             value={zoom}
