@@ -6,7 +6,8 @@
   "scripts": {
     "login": "node login.mjs",
     "start": "node server.mjs",
-    "tunnel": "npx --yes cloudflared tunnel --url http://localhost:8787"
+    "tunnel": "npx --yes cloudflared tunnel --url http://localhost:8787",
+    "refresh-cookies": "node refresh-cookies.mjs"
   },
   "dependencies": {
     "playwright": "^1.50.0"

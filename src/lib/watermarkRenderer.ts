@@ -143,16 +143,91 @@ export async function renderPhotoWithWatermark(
 
   const pad = Math.round(canvas.width * 0.022)
   const cardHeight = Math.round(canvas.height * 0.21)
-  const mapSize = Math.round(cardHeight * 0.96)
+  const mapSize = Math.round(cardHeight * 0.9)
   const bottomY = canvas.height - pad - cardHeight
   const gap = Math.round(pad * 0.7)
+  const cardRadius = Math.round(pad * 0.85)
 
-  // Draw mini satellite map tile on the left
-  const mapX = pad
+  const glassX = pad
+  const glassW = canvas.width - pad * 2
+  const badgeH = Math.round(cardHeight * 0.17)
+  const badgeW = Math.round(glassW * 0.31)
+  const badgeX = glassX + glassW - badgeW
+  const badgeY = bottomY - badgeH - Math.round(pad * 0.35)
+
+  // Clear Liquid Glass pill badge ("GPS Map Camera")
+  ctx.save()
+  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, Math.round(badgeH * 0.5))
+  ctx.clip()
+  ctx.filter = 'blur(10px) saturate(1.3)'
+  ctx.drawImage(canvas, 0, 0)
+  ctx.filter = 'none'
+  const badgeGrad = ctx.createLinearGradient(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH)
+  badgeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.24)')
+  badgeGrad.addColorStop(1, 'rgba(255, 255, 255, 0.08)')
+  ctx.fillStyle = badgeGrad
+  ctx.fillRect(badgeX, badgeY, badgeW, badgeH)
+  ctx.restore()
+
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
+  ctx.lineWidth = Math.max(1.2, canvas.width * 0.0018)
+  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, Math.round(badgeH * 0.5))
+  ctx.stroke()
+
+  const badgeFontSize = Math.max(11, Math.round(badgeH * 0.48))
+  ctx.fillStyle = '#FFFFFF'
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.65)'
+  ctx.shadowBlur = 4
+  ctx.shadowOffsetY = 1
+  ctx.font = `600 ${badgeFontSize}px "Plus Jakarta Sans", sans-serif`
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'center'
+  ctx.fillText('GPS Map Camera', badgeX + badgeW / 2, badgeY + badgeH / 2)
+  ctx.restore()
+
+  // Main Clear Liquid Glass container (frosted refraction + edge specular rim)
+  ctx.save()
+  drawRoundedRect(ctx, glassX, bottomY, glassW, cardHeight, cardRadius)
+  ctx.clip()
+  ctx.filter = 'blur(12px) saturate(1.35)'
+  ctx.drawImage(canvas, 0, 0)
+  ctx.filter = 'none'
+
+  const glassGrad = ctx.createLinearGradient(glassX, bottomY, glassX + glassW, bottomY + cardHeight)
+  glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.22)')
+  glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.06)')
+  glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0.16)')
+  ctx.fillStyle = glassGrad
+  ctx.fillRect(glassX, bottomY, glassW, cardHeight)
+  ctx.restore()
+
+  // Specular outer rim & top-left inner highlight (iOS Liquid Glass edge)
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)'
+  ctx.lineWidth = Math.max(1.5, canvas.width * 0.0022)
+  drawRoundedRect(ctx, glassX, bottomY, glassW, cardHeight, cardRadius)
+  ctx.stroke()
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'
+  ctx.lineWidth = Math.max(1, canvas.width * 0.0012)
+  drawRoundedRect(
+    ctx,
+    glassX + 2,
+    bottomY + 2,
+    glassW - 4,
+    cardHeight - 4,
+    Math.max(4, cardRadius - 2)
+  )
+  ctx.stroke()
+  ctx.restore()
+
+  // Mini satellite map inside the Liquid Glass container (left)
+  const mapX = glassX + Math.round(pad * 0.55)
   const mapY = bottomY + Math.round((cardHeight - mapSize) / 2)
 
   ctx.save()
-  drawRoundedRect(ctx, mapX, mapY, mapSize, mapSize, Math.round(pad * 0.6))
+  drawRoundedRect(ctx, mapX, mapY, mapSize, mapSize, Math.round(pad * 0.55))
   ctx.clip()
 
   let tileImg: HTMLImageElement | null = null
@@ -169,10 +244,9 @@ export async function renderPhotoWithWatermark(
   if (tileImg) {
     ctx.drawImage(tileImg, mapX, mapY, mapSize, mapSize)
   } else {
-    // Clean offline satellite-style fallback grid
     ctx.fillStyle = '#1C2822'
     ctx.fillRect(mapX, mapY, mapSize, mapSize)
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)'
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)'
     ctx.lineWidth = 1
     const step = mapSize / 4
     for (let i = 1; i < 4; i++) {
@@ -187,7 +261,6 @@ export async function renderPhotoWithWatermark(
     }
   }
 
-  // Red GPS pin in the center of mini map
   drawPinMarker(
     ctx,
     mapX + mapSize / 2,
@@ -196,45 +269,18 @@ export async function renderPhotoWithWatermark(
   )
   ctx.restore()
 
-  // Subtle white border around mini map
   ctx.save()
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
   ctx.lineWidth = Math.max(1.5, canvas.width * 0.002)
-  drawRoundedRect(ctx, mapX, mapY, mapSize, mapSize, Math.round(pad * 0.6))
+  drawRoundedRect(ctx, mapX, mapY, mapSize, mapSize, Math.round(pad * 0.55))
   ctx.stroke()
   ctx.restore()
 
-  // Right info card
+  // Metadata text inside Clear Liquid Glass card (right)
   const infoX = mapX + mapSize + gap
-  const infoW = canvas.width - infoX - pad
-  const badgeH = Math.round(cardHeight * 0.17)
-  const badgeW = Math.round(infoW * 0.38)
-  const badgeX = infoX + infoW - badgeW
-  const badgeY = bottomY - badgeH - Math.round(pad * 0.35)
-
-  // "GPS Map Camera" pill badge above card (matching Image 2)
-  ctx.save()
-  ctx.fillStyle = 'rgba(12, 14, 16, 0.78)'
-  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, Math.round(badgeH * 0.28))
-  ctx.fill()
-
-  const badgeFontSize = Math.max(11, Math.round(badgeH * 0.48))
-  ctx.fillStyle = '#F8FAFC'
-  ctx.font = `600 ${badgeFontSize}px "Plus Jakarta Sans", sans-serif`
-  ctx.textBaseline = 'middle'
-  ctx.textAlign = 'center'
-  ctx.fillText('GPS Map Camera', badgeX + badgeW / 2, badgeY + badgeH / 2)
-  ctx.restore()
-
-  // Main translucent dark info card
-  ctx.save()
-  ctx.fillStyle = 'rgba(12, 14, 16, 0.74)'
-  drawRoundedRect(ctx, infoX, bottomY, infoW, cardHeight, Math.round(pad * 0.7))
-  ctx.fill()
-
-  const innerPad = Math.round(pad * 0.85)
-  const textX = infoX + innerPad
-  const textMaxW = infoW - innerPad * 2
+  const infoW = glassX + glassW - infoX - Math.round(pad * 0.55)
+  const textX = infoX
+  const textMaxW = infoW
 
   const titleSize = Math.max(15, Math.round(cardHeight * 0.145))
   const bodySize = Math.max(11, Math.round(cardHeight * 0.095))
@@ -246,14 +292,17 @@ export async function renderPhotoWithWatermark(
     ? `Lat ${options.location.latitude.toFixed(6)}, Long ${options.location.longitude.toFixed(6)}`
     : 'Lat -, Long -'
   const timeText = formatWatermarkTimestamp(options.capturedAt)
-  const noteText = `Note : ${options.note || 'Captured by SholatCam'}`
+  const noteText = `Note : ${options.note || 'Captured by GPS Map Camera'}`
 
+  ctx.save()
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.72)'
+  ctx.shadowBlur = 5
+  ctx.shadowOffsetY = 1
 
-  let cursorY = bottomY + innerPad * 0.85
+  let cursorY = bottomY + Math.round(pad * 0.65)
 
-  // Region Title (1-2 lines max)
   ctx.fillStyle = '#FFFFFF'
   ctx.font = `700 ${titleSize}px "Plus Jakarta Sans", sans-serif`
   const titleLines = wrapTextLines(ctx, `${regionText} 🇮🇩`, textMaxW, 2)
@@ -264,23 +313,21 @@ export async function renderPhotoWithWatermark(
 
   cursorY += bodySize * 0.25
 
-  // Full Address (up to 2 lines)
-  ctx.fillStyle = '#E2E8F0'
-  ctx.font = `400 ${bodySize}px "Plus Jakarta Sans", sans-serif`
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)'
+  ctx.font = `500 ${bodySize}px "Plus Jakarta Sans", sans-serif`
   const addrLines = wrapTextLines(ctx, addressText, textMaxW, 2)
   for (const line of addrLines) {
     ctx.fillText(line, textX, cursorY)
     cursorY += bodySize * 1.25
   }
 
-  // Coordinates, Timestamp, Note
   ctx.fillText(coordsText, textX, cursorY)
   cursorY += bodySize * 1.28
 
   ctx.fillText(timeText, textX, cursorY)
   cursorY += bodySize * 1.28
 
-  ctx.fillStyle = '#CBD5E1'
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
   ctx.fillText(noteText, textX, cursorY)
   ctx.restore()
 

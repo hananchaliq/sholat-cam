@@ -11,7 +11,11 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import type { LocationInfo, ProcessedPhoto } from '../types/ibadah'
-import { getCurrentCoordinates, reverseGeocode } from '../lib/locationService'
+import {
+  getCurrentCoordinates,
+  latLngToTile,
+  reverseGeocode,
+} from '../lib/locationService'
 import { formatWatermarkTimestamp } from '../lib/prayerDetector'
 import { renderPhotoWithWatermark } from '../lib/watermarkRenderer'
 import { compressCanvasToMaxBytes } from '../lib/imageCompressor'
@@ -292,44 +296,83 @@ export function CameraViewfinder({
           </div>
         )}
 
-        {/* Live GPS Map Camera Watermark Preview */}
+        {/* Live GPS Map Camera Clear Liquid Glass Preview */}
         {!cameraError && (
-          <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex flex-col items-end gap-1">
-            <span className="rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-semibold tracking-tight text-white">
+          <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex flex-col items-end gap-1.5">
+            <span
+              className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-tight text-white backdrop-blur-md"
+              style={{
+                background:
+                  'linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 100%)',
+                border: '1px solid rgba(255,255,255,0.42)',
+                boxShadow:
+                  'inset 0 1px 0 rgba(255,255,255,0.5), 0 4px 14px rgba(0,0,0,0.28)',
+                textShadow: '0 1px 2px rgba(0,0,0,0.65)',
+              }}
+            >
               GPS Map Camera
             </span>
 
-            <div className="flex w-full items-stretch gap-2 rounded-xl bg-black/70 p-2 text-left backdrop-blur-sm">
-              <div className="relative flex w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/25 bg-[#1C2822]">
-                <div
-                  className="absolute inset-0 opacity-30"
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(to right, rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.2) 1px, transparent 1px)',
-                    backgroundSize: '14px 14px',
-                  }}
-                />
-                <MapPin className="relative z-10 h-5 w-5 fill-red-500 text-white" />
+            <div
+              className="flex w-full items-stretch gap-2.5 rounded-2xl p-2 text-left backdrop-blur-md"
+              style={{
+                background:
+                  'linear-gradient(135deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 48%, rgba(255,255,255,0.14) 100%)',
+                border: '1px solid rgba(255,255,255,0.38)',
+                boxShadow:
+                  'inset 0 1px 0 rgba(255,255,255,0.55), inset 1px 0 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(255,255,255,0.14), 0 10px 28px rgba(0,0,0,0.34)',
+              }}
+            >
+              <div className="relative flex w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/45 bg-[#1C2822] shadow-inner">
+                {location ? (
+                  (() => {
+                    const tile = latLngToTile(
+                      location.latitude,
+                      location.longitude,
+                      16
+                    )
+                    return (
+                      <img
+                        src={`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${tile.zoom}/${tile.y}/${tile.x}`}
+                        alt="Peta lokasi"
+                        className="h-full w-full object-cover"
+                      />
+                    )
+                  })()
+                ) : (
+                  <div
+                    className="absolute inset-0 opacity-30"
+                    style={{
+                      backgroundImage:
+                        'linear-gradient(to right, rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.2) 1px, transparent 1px)',
+                      backgroundSize: '14px 14px',
+                    }}
+                  />
+                )}
+                <MapPin className="absolute z-10 h-5 w-5 fill-red-500 text-white drop-shadow" />
               </div>
 
-              <div className="min-w-0 flex-1 space-y-0.5 text-[10px] leading-tight text-slate-200">
+              <div
+                className="min-w-0 flex-1 space-y-0.5 text-[10px] leading-tight text-white"
+                style={{ textShadow: '0 1px 3px rgba(0,0,0,0.75)' }}
+              >
                 <p className="truncate text-[11px] font-bold text-white">
                   {location?.regionTitle || 'Menunggu lokasi GPS...'} 🇮🇩
                 </p>
-                <p className="line-clamp-2 text-[9.5px] text-slate-300">
+                <p className="line-clamp-2 text-[9.5px] text-white/95">
                   {location?.fullAddress ||
                     locError ||
                     'Aktifkan izin lokasi untuk alamat lengkap'}
                 </p>
-                <p className="font-mono-nums text-[9.5px] text-slate-200">
+                <p className="font-mono-nums text-[9.5px] text-white/95">
                   {location
                     ? `Lat ${location.latitude.toFixed(6)}, Long ${location.longitude.toFixed(6)}`
                     : 'Lat -, Long -'}
                 </p>
-                <p className="font-mono-nums text-[9.5px] text-slate-200">
+                <p className="font-mono-nums text-[9.5px] text-white/95">
                   {formatWatermarkTimestamp(now)}
                 </p>
-                <p className="truncate text-[9.5px] text-slate-300">
+                <p className="truncate text-[9.5px] text-white/90">
                   Note : {note || 'Captured by GPS Map Camera'}
                 </p>
               </div>
