@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { Settings, Download, Palette } from 'lucide-react'
+import { SholatCamLogo } from './components/SholatCamLogo'
+import { SplashEntrance } from './components/SplashEntrance'
+import { PinLockScreen } from './components/PinLockScreen'
 import { ModeTabs, type AppMode } from './components/ModeTabs'
 import { SchedulePanel } from './components/SchedulePanel'
 import { CameraViewfinder } from './components/CameraViewfinder'
@@ -51,6 +54,8 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function App() {
+  const [showSplash, setShowSplash] = useState(true)
+  const [unlocked, setUnlocked] = useState(false)
   const [mode, setMode] = useState<AppMode>('schedule')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeId>(() => loadTheme())
@@ -240,19 +245,38 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="safe-top safe-bottom mx-auto flex min-h-dvh w-full max-w-md flex-col gap-3 px-4 py-3">
-        {/* Compact Header */}
-        <header className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-              SholatCam
-            </h1>
-            <p className="truncate text-[11px] text-[var(--text-muted)]">
-              {profile.namaSiswa
-                ? `${profile.namaSiswa}${profile.kelas ? ` · ${profile.kelas}` : ''}`
-                : 'Jadwal, Kamera GPS & Auto-Submit'}
-            </p>
-          </div>
+      <AnimatePresence mode="wait">
+        {showSplash ? (
+          <SplashEntrance key="splash" onComplete={() => setShowSplash(false)} />
+        ) : !unlocked ? (
+          <PinLockScreen
+            key="pin-lock"
+            expectedPin="10101"
+            onUnlock={() => setUnlocked(true)}
+          />
+        ) : (
+          <motion.div
+            key="main-app"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={springs.smooth}
+            className="safe-top safe-bottom mx-auto flex min-h-dvh w-full max-w-md flex-col gap-3 px-4 py-3"
+          >
+            {/* Compact Header */}
+            <header className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <SholatCamLogo size={36} animate={false} className="shrink-0" />
+                <div className="min-w-0">
+                  <h1 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+                    SholatCam
+                  </h1>
+                  <p className="truncate text-[11px] text-[var(--text-muted)]">
+                    {profile.namaSiswa
+                      ? `${profile.namaSiswa}${profile.kelas ? ` · ${profile.kelas}` : ''}`
+                      : 'Jadwal, Kamera GPS & Auto-Submit'}
+                  </p>
+                </div>
+              </div>
 
           <div className="flex items-center gap-1.5">
             {installPrompt && (
@@ -405,7 +429,9 @@ export function App() {
           workerConfig={workerConfig}
           onChangeWorkerConfig={handleUpdateWorkerConfig}
         />
-      </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </MotionConfig>
   )
 }

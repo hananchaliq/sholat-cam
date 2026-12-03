@@ -242,7 +242,7 @@ export async function renderPhotoWithWatermark(
   ctx.stroke()
   ctx.restore()
 
-  // Mini satellite map inside the Liquid Glass container (left)
+  // Mini satellite map inside the Liquid Glass container (left), centered on exact GPS coordinate
   const mapX = glassX + Math.round(pad * 0.55)
   const mapY = bottomY + Math.round((cardHeight - mapSize) / 2)
 
@@ -250,24 +250,55 @@ export async function renderPhotoWithWatermark(
   drawRoundedRect(ctx, mapX, mapY, mapSize, mapSize, Math.round(pad * 0.55))
   ctx.clip()
 
-  let tileImg: HTMLImageElement | null = null
-  let pinOffsetX = 0.5
-  let pinOffsetY = 0.5
+  let drewMap = false
   if (options.location) {
     const tile = latLngToTile(
       options.location.latitude,
       options.location.longitude,
       16
     )
-    pinOffsetX = Math.min(0.88, Math.max(0.12, tile.offsetX))
-    pinOffsetY = Math.min(0.88, Math.max(0.15, tile.offsetY))
-    const esriUrl = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${tile.zoom}/${tile.y}/${tile.x}`
-    tileImg = await loadTileImage(esriUrl)
+    // Load 2x2 neighborhood so exact GPS coordinate sits dead center (50%, 50%)
+    const dxStart = tile.offsetX < 0.5 ? -1 : 0
+    const dyStart = tile.offsetY < 0.5 ? -1 : 0
+    const centerInGridX = tile.offsetX - dxStart
+    const centerInGridY = tile.offsetY - dyStart
+
+    const tileCoords = [
+      { dx: dxStart, dy: dyStart },
+      { dx: dxStart + 1, dy: dyStart },
+      { dx: dxStart, dy: dyStart + 1 },
+      { dx: dxStart + 1, dy: dyStart + 1 },
+    ]
+    const imgs = await Promise.all(
+      tileCoords.map((c) =>
+        loadTileImage(
+          `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${tile.zoom}/${tile.y + c.dy}/${tile.x + c.dx}`
+        )
+      )
+    )
+
+    if (imgs.some(Boolean)) {
+      drewMap = true
+      const tileDrawSize = mapSize
+      const originX = mapX + mapSize / 2 - centerInGridX * tileDrawSize
+      const originY = mapY + mapSize / 2 - centerInGridY * tileDrawSize
+      tileCoords.forEach((c, idx) => {
+        const img = imgs[idx]
+        if (!img) return
+        const col = c.dx - dxStart
+        const row = c.dy - dyStart
+        ctx.drawImage(
+          img,
+          originX + col * tileDrawSize,
+          originY + row * tileDrawSize,
+          tileDrawSize,
+          tileDrawSize
+        )
+      })
+    }
   }
 
-  if (tileImg) {
-    ctx.drawImage(tileImg, mapX, mapY, mapSize, mapSize)
-  } else {
+  if (!drewMap) {
     ctx.fillStyle = '#1C2822'
     ctx.fillRect(mapX, mapY, mapSize, mapSize)
     ctx.strokeStyle = 'rgba(255,255,255,0.14)'
@@ -287,8 +318,8 @@ export async function renderPhotoWithWatermark(
 
   drawPinMarker(
     ctx,
-    mapX + mapSize * pinOffsetX,
-    mapY + mapSize * pinOffsetY,
+    mapX + mapSize / 2,
+    mapY + mapSize / 2,
     Math.round(mapSize * 0.26)
   )
   ctx.restore()

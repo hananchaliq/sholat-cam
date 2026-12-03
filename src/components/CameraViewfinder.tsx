@@ -49,6 +49,8 @@ export function CameraViewfinder({
   const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('1:1')
   const [hardwareZoomMax, setHardwareZoomMax] = useState<number | null>(null)
   const [hardwareZoomMin, setHardwareZoomMin] = useState<number>(1)
+  const [ultraWideId, setUltraWideId] = useState<string | null>(null)
+  const [mainBackId, setMainBackId] = useState<string | null>(null)
   const pinchStartDistRef = useRef<number | null>(null)
   const pinchStartZoomRef = useRef<number>(1)
 
@@ -84,6 +86,8 @@ export function CameraViewfinder({
     void fetchLocation()
   }, [fetchLocation])
 
+  const wantUltraWide = facingMode === 'environment' && zoom < 1 && Boolean(ultraWideId)
+
   const startCamera = useCallback(async () => {
     setIsStarting(true)
     setCameraError(null)
@@ -101,15 +105,47 @@ export function CameraViewfinder({
     }
 
     try {
+      const preferredDeviceId = wantUltraWide
+        ? ultraWideId
+        : facingMode === 'environment'
+          ? mainBackId
+          : null
+
+      const videoConstraints: MediaTrackConstraints = preferredDeviceId
+        ? {
+            deviceId: { exact: preferredDeviceId },
+            width: { ideal: 1440 },
+            height: { ideal: 1920 },
+          }
+        : {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 1440 },
+            height: { ideal: 1920 },
+          }
+
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: facingMode },
-          width: { ideal: 1440 },
-          height: { ideal: 1920 },
-        },
+        video: videoConstraints,
         audio: false,
       })
       streamRef.current = stream
+
+      // Enumerate iPhone/Android back lenses (Ultra Wide 0.5x vs Main 1x)
+      if (navigator.mediaDevices.enumerateDevices) {
+        navigator.mediaDevices
+          .enumerateDevices()
+          .then((devices) => {
+            const vids = devices.filter((d) => d.kind === 'videoinput')
+            const uw = vids.find((d) => /ultra\s*wide|0\.5/i.test(d.label))
+            const main = vids.find(
+              (d) =>
+                /back/i.test(d.label) &&
+                !/ultra\s*wide|telephoto|0\.5/i.test(d.label)
+            )
+            if (uw?.deviceId) setUltraWideId(uw.deviceId)
+            if (main?.deviceId) setMainBackId(main.deviceId)
+          })
+          .catch(() => {})
+      }
 
       const videoTrack = stream.getVideoTracks()[0]
       if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
@@ -135,7 +171,7 @@ export function CameraViewfinder({
     } finally {
       setIsStarting(false)
     }
-  }, [facingMode])
+  }, [facingMode, wantUltraWide, ultraWideId, mainBackId])
 
   useEffect(() => {
     void startCamera()
@@ -402,14 +438,11 @@ export function CameraViewfinder({
                           src={`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${tile.zoom}/${tile.y}/${tile.x}`}
                           alt="Peta lokasi"
                           className="h-full w-full object-cover"
-                        />
-                        <MapPin
-                          className="absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-full fill-red-500 text-white drop-shadow"
                           style={{
-                            left: `${Math.min(88, Math.max(12, tile.offsetX * 100))}%`,
-                            top: `${Math.min(92, Math.max(20, tile.offsetY * 100))}%`,
+                            transform: `scale(1.6) translate(${(0.5 - tile.offsetX) * 62}%, ${(0.5 - tile.offsetY) * 62}%)`,
                           }}
                         />
+                        <MapPin className="absolute left-1/2 top-1/2 z-10 h-5 w-5 -translate-x-1/2 -translate-y-full fill-red-500 text-white drop-shadow" />
                       </>
                     )
                   })()
