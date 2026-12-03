@@ -77,6 +77,46 @@ function wrapTextLines(
   return lines
 }
 
+function drawFrostedGlassRect(
+  ctx: CanvasRenderingContext2D,
+  sourceCanvas: HTMLCanvasElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  // Downscale-upscale blur works reliably on iOS Safari Canvas 2D where ctx.filter is ignored
+  const scale = 0.08
+  const sw = Math.max(8, Math.round(w * scale))
+  const sh = Math.max(8, Math.round(h * scale))
+  const blurCanvas = document.createElement('canvas')
+  blurCanvas.width = sw
+  blurCanvas.height = sh
+  const bCtx = blurCanvas.getContext('2d')
+  if (bCtx) {
+    bCtx.imageSmoothingEnabled = true
+    bCtx.imageSmoothingQuality = 'high'
+    bCtx.drawImage(sourceCanvas, x, y, w, h, 0, 0, sw, sh)
+  }
+
+  ctx.save()
+  drawRoundedRect(ctx, x, y, w, h, r)
+  ctx.clip()
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(blurCanvas, 0, 0, sw, sh, x, y, w, h)
+
+  // Translucent white frosted glass tint
+  const glassGrad = ctx.createLinearGradient(x, y, x + w, y + h)
+  glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.28)')
+  glassGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)')
+  glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0.24)')
+  ctx.fillStyle = glassGrad
+  ctx.fillRect(x, y, w, h)
+  ctx.restore()
+}
+
 function drawPinMarker(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) {
   ctx.save()
   ctx.fillStyle = '#EF4444'
