@@ -47,6 +47,7 @@ export function CameraViewfinder({
   const [hardwareZoomMax, setHardwareZoomMax] = useState<number | null>(null)
 
   const [location, setLocation] = useState<LocationInfo | null>(null)
+  const [locAccuracy, setLocAccuracy] = useState<number | null>(null)
   const [locLoading, setLocLoading] = useState(false)
   const [locError, setLocError] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
@@ -61,6 +62,7 @@ export function CameraViewfinder({
     setLocError(null)
     try {
       const coords = await getCurrentCoordinates()
+      setLocAccuracy(coords.accuracy ?? null)
       const info = await reverseGeocode(coords.latitude, coords.longitude)
       setLocation(info)
     } catch (err) {
@@ -249,9 +251,11 @@ export function CameraViewfinder({
             />
             <span>
               {locLoading
-                ? 'Mencari GPS...'
+                ? 'Mengunci GPS...'
                 : location
-                  ? 'GPS Aktif'
+                  ? locAccuracy !== null
+                    ? `GPS ±${locAccuracy}m`
+                    : 'GPS Aktif'
                   : 'Refresh GPS'}
             </span>
           </button>
@@ -332,24 +336,35 @@ export function CameraViewfinder({
                       16
                     )
                     return (
-                      <img
-                        src={`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${tile.zoom}/${tile.y}/${tile.x}`}
-                        alt="Peta lokasi"
-                        className="h-full w-full object-cover"
-                      />
+                      <>
+                        <img
+                          src={`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${tile.zoom}/${tile.y}/${tile.x}`}
+                          alt="Peta lokasi"
+                          className="h-full w-full object-cover"
+                        />
+                        <MapPin
+                          className="absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-full fill-red-500 text-white drop-shadow"
+                          style={{
+                            left: `${Math.min(88, Math.max(12, tile.offsetX * 100))}%`,
+                            top: `${Math.min(92, Math.max(20, tile.offsetY * 100))}%`,
+                          }}
+                        />
+                      </>
                     )
                   })()
                 ) : (
-                  <div
-                    className="absolute inset-0 opacity-30"
-                    style={{
-                      backgroundImage:
-                        'linear-gradient(to right, rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.2) 1px, transparent 1px)',
-                      backgroundSize: '14px 14px',
-                    }}
-                  />
+                  <>
+                    <div
+                      className="absolute inset-0 opacity-30"
+                      style={{
+                        backgroundImage:
+                          'linear-gradient(to right, rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.2) 1px, transparent 1px)',
+                        backgroundSize: '14px 14px',
+                      }}
+                    />
+                    <MapPin className="relative z-10 h-5 w-5 fill-red-500 text-white drop-shadow" />
+                  </>
                 )}
-                <MapPin className="absolute z-10 h-5 w-5 fill-red-500 text-white drop-shadow" />
               </div>
 
               <div

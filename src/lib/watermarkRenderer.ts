@@ -231,12 +231,16 @@ export async function renderPhotoWithWatermark(
   ctx.clip()
 
   let tileImg: HTMLImageElement | null = null
+  let pinOffsetX = 0.5
+  let pinOffsetY = 0.5
   if (options.location) {
     const tile = latLngToTile(
       options.location.latitude,
       options.location.longitude,
       16
     )
+    pinOffsetX = Math.min(0.88, Math.max(0.12, tile.offsetX))
+    pinOffsetY = Math.min(0.88, Math.max(0.15, tile.offsetY))
     const esriUrl = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${tile.zoom}/${tile.y}/${tile.x}`
     tileImg = await loadTileImage(esriUrl)
   }
@@ -263,8 +267,8 @@ export async function renderPhotoWithWatermark(
 
   drawPinMarker(
     ctx,
-    mapX + mapSize / 2,
-    mapY + mapSize / 2,
+    mapX + mapSize * pinOffsetX,
+    mapY + mapSize * pinOffsetY,
     Math.round(mapSize * 0.26)
   )
   ctx.restore()

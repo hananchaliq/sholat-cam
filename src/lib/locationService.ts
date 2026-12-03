@@ -57,7 +57,7 @@ export function getCurrentCoordinates(): Promise<{
       }
     )
 
-    // Give GPS up to 5.5s to refine accuracy before returning best reading
+    // Give GPS up to 8s to refine accuracy before returning best reading
     const timer = window.setTimeout(() => {
       if (best) {
         finish()
@@ -66,7 +66,7 @@ export function getCurrentCoordinates(): Promise<{
         navigator.geolocation.clearWatch(watchId)
         reject(new Error('Waktu tunggu GPS habis, coba lagi di area terbuka'))
       }
-    }, 5500)
+    }, 8000)
   })
 }
 
@@ -115,11 +115,24 @@ export async function reverseGeocode(
     const regionParts = [cityOrRegency, state, country].filter(Boolean)
     const regionTitle = regionParts.join(', ')
 
+    const streetParts = [
+      addr.road || addr.pedestrian || addr.residential,
+      addr.village || addr.suburb || addr.neighbourhood,
+      addr.city_district || addr.district,
+      cityOrRegency,
+      state,
+      addr.postcode,
+      country,
+    ].filter(Boolean)
+
     return {
       latitude,
       longitude,
       regionTitle,
-      fullAddress: data.display_name || fallback.fullAddress,
+      fullAddress:
+        streetParts.length > 0
+          ? streetParts.join(', ')
+          : data.display_name || fallback.fullAddress,
       countryCode: (addr.country_code || 'id').toUpperCase(),
     }
   } catch {
