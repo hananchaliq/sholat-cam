@@ -326,33 +326,62 @@ export function CameraViewfinder({
           </div>
         )}
 
-        {/* Top status bar inside viewfinder */}
+        {/* Top-left web icon & Top-right sholat.naan.my.id badge */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => void fetchLocation()}
-            className="pointer-events-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 text-[11px] font-medium text-white backdrop-blur-md transition-colors hover:bg-black/75"
-          >
-            <MapPin
-              className={`h-3.5 w-3.5 ${
-                location
-                  ? 'text-emerald-400'
-                  : locError
-                    ? 'text-amber-400'
-                    : 'text-slate-300'
-              }`}
+          <div className="flex items-center gap-2">
+            <img
+              src="/icon-192.png"
+              alt="SholatCam"
+              className="h-9 w-9 rounded-xl border border-white/30 shadow-md"
             />
-            <span>
-              {locLoading
-                ? 'Mengunci GPS...'
-                : location
-                  ? locAccuracy !== null
-                    ? `GPS ±${locAccuracy}m`
-                    : 'GPS Aktif'
-                  : 'Refresh GPS'}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => void fetchLocation()}
+              className="pointer-events-auto inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md transition-colors hover:bg-black/75"
+            >
+              <MapPin
+                className={`h-3.5 w-3.5 ${
+                  location
+                    ? 'text-emerald-400'
+                    : locError
+                      ? 'text-amber-400'
+                      : 'text-slate-300'
+                }`}
+              />
+              <span>
+                {locLoading
+                  ? 'Mengunci GPS...'
+                  : location
+                    ? locAccuracy !== null
+                      ? `GPS ±${locAccuracy}m`
+                      : 'GPS Aktif'
+                    : 'Refresh GPS'}
+              </span>
+            </button>
+          </div>
 
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full border border-white/35 bg-[#181C20]/70 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md">
+              sholat.naan.my.id
+            </span>
+            <button
+              type="button"
+              aria-label="Ganti kamera depan/belakang"
+              onClick={() => {
+                setZoom(1)
+                setFacingMode((prev) =>
+                  prev === 'environment' ? 'user' : 'environment'
+                )
+              }}
+              className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white backdrop-blur-md transition-colors hover:bg-black/75"
+            >
+              <SwitchCamera className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Aspect ratio switcher pill */}
+        <div className="pointer-events-none absolute inset-x-0 top-14 flex justify-center">
           <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-black/60 p-0.5 backdrop-blur-md">
             {ASPECT_OPTIONS.map((opt) => (
               <button
@@ -366,7 +395,7 @@ export function CameraViewfinder({
                     // ignore storage errors
                   }
                 }}
-                className={`font-mono-nums min-h-[28px] rounded-full px-2 text-[10px] font-semibold transition-colors ${
+                className={`font-mono-nums min-h-[26px] rounded-full px-2 text-[10px] font-semibold transition-colors ${
                   aspectRatio === opt
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                     : 'text-white/80 hover:text-white'
@@ -376,20 +405,6 @@ export function CameraViewfinder({
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            aria-label="Ganti kamera depan/belakang"
-            onClick={() => {
-              setZoom(1)
-              setFacingMode((prev) =>
-                prev === 'environment' ? 'user' : 'environment'
-              )
-            }}
-            className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white backdrop-blur-md transition-colors hover:bg-black/75"
-          >
-            <SwitchCamera className="h-4 w-4" />
-          </button>
         </div>
 
         {/* Zoom Quick Pills */}

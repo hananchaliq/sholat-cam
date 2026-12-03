@@ -161,12 +161,64 @@ export async function renderPhotoWithWatermark(
   const cropY = ((rawH || outH) - cropH) / 2
   ctx.drawImage(source, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height)
 
-  const pad = Math.round(canvas.width * 0.022)
-  const cardHeight = Math.round(canvas.height * 0.21)
-  const mapSize = Math.round(cardHeight * 0.9)
+  const pad = Math.round(canvas.width * 0.024)
+  const cardHeight = Math.round(canvas.height * 0.225)
+  const mapSize = Math.round(cardHeight * 0.88)
   const bottomY = canvas.height - pad - cardHeight
   const gap = Math.round(pad * 0.7)
   const cardRadius = Math.round(pad * 0.85)
+
+  // Top-left: SholatCam forest-emerald camera icon
+  const iconSize = Math.round(canvas.width * 0.085)
+  const iconImg = await loadTileImage('/icon-192.png')
+  if (iconImg) {
+    ctx.save()
+    drawRoundedRect(ctx, pad, pad, iconSize, iconSize, Math.round(iconSize * 0.24))
+    ctx.clip()
+    ctx.drawImage(iconImg, pad, pad, iconSize, iconSize)
+    ctx.restore()
+
+    ctx.save()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
+    ctx.lineWidth = Math.max(1.2, canvas.width * 0.0018)
+    drawRoundedRect(ctx, pad, pad, iconSize, iconSize, Math.round(iconSize * 0.24))
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // Top-right: sholat.naan.my.id Dark Frosted Liquid Glass pill
+  const siteFontSize = Math.max(11, Math.round(canvas.width * 0.022))
+  ctx.font = `600 ${siteFontSize}px "Plus Jakarta Sans", sans-serif`
+  const siteText = 'sholat.naan.my.id'
+  const sitePillW = Math.round(ctx.measureText(siteText).width + pad * 1.4)
+  const sitePillH = Math.round(siteFontSize * 1.9)
+  const sitePillX = canvas.width - pad - sitePillW
+  const sitePillY = pad
+
+  ctx.save()
+  drawRoundedRect(ctx, sitePillX, sitePillY, sitePillW, sitePillH, Math.round(sitePillH * 0.5))
+  ctx.clip()
+  ctx.filter = 'blur(12px) saturate(1.2)'
+  ctx.drawImage(canvas, 0, 0)
+  ctx.filter = 'none'
+  ctx.fillStyle = 'rgba(24, 28, 32, 0.68)'
+  ctx.fillRect(sitePillX, sitePillY, sitePillW, sitePillH)
+  ctx.restore()
+
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)'
+  ctx.lineWidth = Math.max(1.2, canvas.width * 0.0016)
+  drawRoundedRect(ctx, sitePillX, sitePillY, sitePillW, sitePillH, Math.round(sitePillH * 0.5))
+  ctx.stroke()
+  ctx.fillStyle = '#FFFFFF'
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.65)'
+  ctx.shadowBlur = 4
+  ctx.shadowOffsetY = 1
+  ctx.font = `600 ${siteFontSize}px "Plus Jakarta Sans", sans-serif`
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'center'
+  ctx.fillText(siteText, sitePillX + sitePillW / 2, sitePillY + sitePillH / 2)
+  ctx.restore()
 
   const glassX = pad
   const glassW = canvas.width - pad * 2
@@ -337,8 +389,8 @@ export async function renderPhotoWithWatermark(
   const textX = infoX
   const textMaxW = infoW
 
-  const titleSize = Math.max(15, Math.round(cardHeight * 0.145))
-  const bodySize = Math.max(11, Math.round(cardHeight * 0.095))
+  const titleSize = Math.max(14, Math.round(cardHeight * 0.135))
+  const bodySize = Math.max(10, Math.round(cardHeight * 0.088))
 
   const regionText = options.location?.regionTitle || 'Lokasi Perangkat, Indonesia'
   const addressText =
