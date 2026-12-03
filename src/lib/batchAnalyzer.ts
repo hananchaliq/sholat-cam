@@ -98,12 +98,16 @@ export function buildBatchItemFromPhoto(
 ): BatchPhotoItem {
   const aiResult = ai?.result
   const tanggal =
-    aiResult?.detectedDate && /^\d{4}-\d{2}-\d{2}$/.test(aiResult.detectedDate)
+    !hasExifDate &&
+    aiResult?.detectedDate &&
+    /^\d{4}-\d{2}-\d{2}$/.test(aiResult.detectedDate)
       ? aiResult.detectedDate
       : formatDateInput(photo.capturedAt)
 
   const waktu =
-    aiResult?.detectedTime && /^\d{2}:\d{2}$/.test(aiResult.detectedTime)
+    !hasExifDate &&
+    aiResult?.detectedTime &&
+    /^\d{2}:\d{2}$/.test(aiResult.detectedTime)
       ? aiResult.detectedTime
       : formatTimeInput(photo.capturedAt)
 
