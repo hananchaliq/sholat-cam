@@ -143,10 +143,10 @@ export function SubmissionSheet({
     window.setTimeout(() => setCopied(false), 2000)
   }
 
-  const hasWorker = workerConfig.workerUrl.trim().length > 0
+  const hasCustomWorker = workerConfig.workerUrl.trim().length > 0
 
   const handleAutoSubmit = async () => {
-    if (!hasWorker || autoSubmitting) return
+    if (autoSubmitting) return
     if (!profile.namaSiswa.trim()) {
       setAutoStatus({
         type: 'error',
@@ -158,9 +158,6 @@ export function SubmissionSheet({
     setAutoSubmitting(true)
     setAutoStatus(null)
     try {
-      const cleanUrl = workerConfig.workerUrl.trim().replace(/\/+$/, '')
-      const useVercelProxy = cleanUrl.includes('.loca.lt')
-
       const payload = {
         namaSiswa: profile.namaSiswa.trim(),
         kelas: profile.kelas,
@@ -172,40 +169,54 @@ export function SubmissionSheet({
         fileName: photo.fileName,
       }
 
-      const res = useVercelProxy
-        ? await fetch('/api/worker-proxy', {
+      const cleanUrl = workerConfig.workerUrl.trim().replace(/\/+$/, '')
+      const useCloudRunner = !hasCustomWorker
+      const useVercelProxy = hasCustomWorker && cleanUrl.includes('.loca.lt')
+
+      const res = useCloudRunner
+        ? await fetch('/api/auto-submit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              workerUrl: cleanUrl,
-              workerSecret: workerConfig.workerSecret.trim(),
-              payload,
-            }),
-          })
-        : await fetch(`${cleanUrl}/submit`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(workerConfig.workerSecret.trim()
-                ? { Authorization: `Bearer ${workerConfig.workerSecret.trim()}` }
-                : {}),
-            },
             body: JSON.stringify(payload),
           })
+        : useVercelProxy
+          ? await fetch('/api/worker-proxy', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                workerUrl: cleanUrl,
+                workerSecret: workerConfig.workerSecret.trim(),
+                payload,
+              }),
+            })
+          : await fetch(`${cleanUrl}/submit`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(workerConfig.workerSecret.trim()
+                  ? { Authorization: `Bearer ${workerConfig.workerSecret.trim()}` }
+                  : {}),
+              },
+              body: JSON.stringify(payload),
+            })
 
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         throw new Error(data.error || `Gagal kirim (${res.status})`)
       }
 
-      // If worker returned an async jobId, poll /status/:jobId until done
+      // Poll until cloud runner or custom worker finishes submitting
       if (data.jobId) {
         let finished = false
-        for (let attempt = 0; attempt < 40; attempt++) {
-          await new Promise((r) => window.setTimeout(r, 1500))
-          const statusUrl = useVercelProxy
-            ? `/api/worker-proxy?workerUrl=${encodeURIComponent(cleanUrl)}&jobId=${encodeURIComponent(data.jobId)}`
-            : `${cleanUrl}/status/${data.jobId}`
+        const maxAttempts = useCloudRunner ? 48 : 40
+        const intervalMs = useCloudRunner ? 2500 : 1500
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          await new Promise((r) => window.setTimeout(r, intervalMs))
+          const statusUrl = useCloudRunner
+            ? `/api/auto-submit?jobId=${encodeURIComponent(data.jobId)}`
+            : useVercelProxy
+              ? `/api/worker-proxy?workerUrl=${encodeURIComponent(cleanUrl)}&jobId=${encodeURIComponent(data.jobId)}`
+              : `${cleanUrl}/status/${data.jobId}`
           const statusRes = await fetch(statusUrl)
           const statusData = await statusRes.json().catch(() => ({}))
           if (statusData.status === 'done') {
@@ -232,7 +243,7 @@ export function SubmissionSheet({
         message:
           err instanceof Error
             ? err.message
-            : 'Tidak dapat terhubung ke Worker Auto-Submit.',
+            : 'Tidak dapat terhubung ke layanan kirim otomatis.',
       })
     } finally {
       setAutoSubmitting(false)
@@ -402,27 +413,27 @@ export function SubmissionSheet({
 
       {/* Final Actions */}
       <div className="flex flex-col gap-2">
-        {hasWorker && (
-          <motion.button
-            type="button"
-            disabled={autoSubmitting}
-            onClick={() => void handleAutoSubmit()}
-            whileTap={{ scale: motionTokens.scale.press }}
-            transition={springs.snappy}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-lg disabled:opacity-60"
-          >
-            {autoSubmitting ? (
-              <RefreshCw className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-            <span>
-              {autoSubmitting
-                ? 'Mengirim ke Google Form...'
-                : 'Kirim Otomatis Sekarang'}
-            </span>
-          </motion.button>
-        )}
+        <motion.button
+          type="button"
+          disabled={autoSubmitting}
+          onClick={() => void handleAutoSubmit()}
+          whileTap={{ scale: motionTokens.scale.press }}
+          transition={springs.snappy}
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-lg disabled:opacity-60"
+        >
+          {autoSubmitting ? (
+            <RefreshCw className="h-4 w-4 animate-spin" />
+          ) : (
+            <Send className="h-4 w-4" />
+          )}
+          <span>
+            {autoSubmitting
+              ? 'Mengirim Otomatis di Cloud (~30 detik)...'
+              : hasCustomWorker
+                ? 'Kirim Otomatis (Worker Kustom)'
+                : 'Kirim Otomatis Sekarang (Cloud 24/7)'}
+          </span>
+        </motion.button>
 
         {autoStatus && (
           <div
@@ -446,11 +457,7 @@ export function SubmissionSheet({
           }}
           whileTap={{ scale: motionTokens.scale.press }}
           transition={springs.snappy}
-          className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold ${
-            hasWorker
-              ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-              : 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-lg'
-          }`}
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
         >
           <ExternalLink className="h-4 w-4" />
           <span>
