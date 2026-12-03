@@ -30,6 +30,17 @@ interface CameraViewfinderProps {
 const ZOOM_PRESETS = [0.5, 1, 1.5, 2, 3] as const
 const ASPECT_OPTIONS = ['1:1', '3:4', '9:16'] as const
 type AspectRatioOption = (typeof ASPECT_OPTIONS)[number]
+const ASPECT_STORAGE_KEY = 'sholatcam_aspect_ratio_v1'
+
+function loadSavedAspectRatio(): AspectRatioOption {
+  try {
+    const saved = localStorage.getItem(ASPECT_STORAGE_KEY) as AspectRatioOption | null
+    if (saved && ASPECT_OPTIONS.includes(saved)) return saved
+    return '1:1'
+  } catch {
+    return '1:1'
+  }
+}
 
 export function CameraViewfinder({
   note,
@@ -46,7 +57,9 @@ export function CameraViewfinder({
   const [flashVisible, setFlashVisible] = useState(false)
 
   const [zoom, setZoom] = useState(1)
-  const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('1:1')
+  const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>(() =>
+    loadSavedAspectRatio()
+  )
   const [hardwareZoomMax, setHardwareZoomMax] = useState<number | null>(null)
   const [hardwareZoomMin, setHardwareZoomMin] = useState<number>(1)
   const [ultraWideId, setUltraWideId] = useState<string | null>(null)
@@ -345,7 +358,14 @@ export function CameraViewfinder({
               <button
                 key={opt}
                 type="button"
-                onClick={() => setAspectRatio(opt)}
+                onClick={() => {
+                  setAspectRatio(opt)
+                  try {
+                    localStorage.setItem(ASPECT_STORAGE_KEY, opt)
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
                 className={`font-mono-nums min-h-[28px] rounded-full px-2 text-[10px] font-semibold transition-colors ${
                   aspectRatio === opt
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
