@@ -177,13 +177,6 @@ export async function renderPhotoWithWatermark(
     ctx.clip()
     ctx.drawImage(iconImg, pad, pad, iconSize, iconSize)
     ctx.restore()
-
-    ctx.save()
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
-    ctx.lineWidth = Math.max(1.2, canvas.width * 0.0018)
-    drawRoundedRect(ctx, pad, pad, iconSize, iconSize, Math.round(iconSize * 0.24))
-    ctx.stroke()
-    ctx.restore()
   }
 
   // Top-right: sholat.naan.my.id Dark Frosted Liquid Glass pill

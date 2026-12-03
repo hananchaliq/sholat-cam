@@ -26,16 +26,14 @@ export function SholatCamLogo({
       className={className}
       aria-label="Logo SholatCam"
     >
-      {/* Outer squircle container */}
+      {/* Outer squircle container (single clean border, no double stroke) */}
       <motion.rect
-        x="8"
-        y="8"
-        width="104"
-        height="104"
+        x="4"
+        y="4"
+        width="112"
+        height="112"
         rx="28"
         fill="#1B4D38"
-        stroke="rgba(255,255,255,0.22)"
-        strokeWidth="2"
         initial={animate ? { scale: 0.84, opacity: 0 } : false}
         animate={{ scale: 1, opacity: 1 }}
         transition={springs.smooth}
