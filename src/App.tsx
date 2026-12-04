@@ -32,6 +32,7 @@ import {
 } from './lib/themes'
 import {
   fetchCloudHistory,
+  fetchDocsHistory,
   loadLocalHistory,
   mergeHistory,
   saveLocalHistory,
@@ -98,6 +99,16 @@ export function App() {
 
   const refreshCloudHistory = useCallback(async () => {
     setSyncingCloud(true)
+    const docsId = workerConfig.googleDocsId?.trim() || ''
+    if (docsId) {
+      const docsHistory = await fetchDocsHistory(docsId)
+      if (docsHistory) {
+        saveLocalHistory(docsHistory)
+        setHistory(docsHistory)
+      }
+      setSyncingCloud(false)
+      return
+    }
     const cloud = await fetchCloudHistory()
     if (cloud) {
       setHistory((prev) => {
@@ -107,7 +118,7 @@ export function App() {
       })
     }
     setSyncingCloud(false)
-  }, [])
+  }, [workerConfig.googleDocsId])
 
   useEffect(() => {
     void refreshCloudHistory()

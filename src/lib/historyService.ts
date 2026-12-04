@@ -78,3 +78,20 @@ export async function syncPrayerRecordToCloud(params: {
     return null
   }
 }
+
+export async function fetchDocsHistory(
+  docId: string
+): Promise<PrayerHistoryMap | null> {
+  const clean = docId.trim()
+  if (!clean) return null
+  try {
+    const res = await fetch(
+      `/api/docs-history?docId=${encodeURIComponent(clean)}`
+    )
+    if (!res.ok) return null
+    const data = (await res.json()) as { history?: PrayerHistoryMap }
+    return data.history ?? null
+  } catch {
+    return null
+  }
+}
