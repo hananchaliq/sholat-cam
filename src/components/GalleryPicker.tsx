@@ -53,7 +53,7 @@ interface GalleryPickerProps {
 export function GalleryPicker({
   profile,
   workerConfig,
-  history,
+  history: _history,
   batchItems,
   onUpdateBatch,
   onHistoryLoaded,
@@ -63,7 +63,8 @@ export function GalleryPicker({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [applyWatermark, setApplyWatermark] = useState(false)
   const [useAi, setUseAi] = useState(true)
-  const [onlyPendingUnique, setOnlyPendingUnique] = useState(false)
+  const [onlyPendingUnique, setOnlyPendingUnique] = useState(true)
+  const [docsHistory, setDocsHistory] = useState<PrayerHistoryMap>({})
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(
     null
   )
@@ -160,12 +161,13 @@ export function GalleryPicker({
 
     // Fresh Google Docs history is the only source of truth for "already submitted".
     const docsId = workerConfig.googleDocsId?.trim() || ''
-    let freshHistory: PrayerHistoryMap = history
+    let freshHistory: PrayerHistoryMap = {}
     if (docsId) {
       const fetched =
         (await fetchDocsHistory(docsId)) ?? (await fetchDocsHistory(docsId))
       if (fetched) {
         freshHistory = fetched
+        setDocsHistory(fetched)
         onHistoryLoaded(fetched)
       }
     }
@@ -181,7 +183,7 @@ export function GalleryPicker({
     }
   }
 
-  const annotatedItems = markDuplicatePrayers(batchItems, history)
+  const annotatedItems = markDuplicatePrayers(batchItems, docsHistory)
   const skippedCount = annotatedItems.filter(
     (item) => item.isDuplicate || item.alreadySubmitted
   ).length
