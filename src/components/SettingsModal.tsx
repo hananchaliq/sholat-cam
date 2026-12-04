@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { X, Link2, Smartphone, Palette, Bot } from 'lucide-react'
+import { X, Smartphone, Palette, FileText } from 'lucide-react'
 import type { FormEntryMapping, StudentProfile, WorkerConfig } from '../types/ibadah'
-import { extractEntryIdsFromUrl } from '../lib/googleFormHelper'
 import { THEMES, type ThemeId } from '../lib/themes'
 import { springs } from '../lib/motionTokens'
 
@@ -24,16 +23,13 @@ export function SettingsModal({
   onClose,
   profile,
   onChangeProfile,
-  mapping,
-  onChangeMapping,
+  mapping: _mapping,
+  onChangeMapping: _onChangeMapping,
   theme,
   onChangeTheme,
   workerConfig,
   onChangeWorkerConfig,
 }: SettingsModalProps) {
-  const [pasteUrl, setPasteUrl] = useState('')
-  const [parseMessage, setParseMessage] = useState<string | null>(null)
-
   useEffect(() => {
     if (!open) return
     const handleKey = (e: KeyboardEvent) => {
@@ -42,24 +38,6 @@ export function SettingsModal({
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
   }, [open, onClose])
-
-  const handleParsePrefilledUrl = () => {
-    const keys = extractEntryIdsFromUrl(pasteUrl)
-    if (keys.length === 0) {
-      setParseMessage('Tidak ditemukan parameter entry.* pada link tersebut.')
-      return
-    }
-    onChangeMapping({
-      namaSiswa: keys[0] ?? mapping.namaSiswa,
-      kelas: keys[1] ?? mapping.kelas,
-      jenisKelamin: keys[2] ?? mapping.jenisKelamin,
-      hariTanggal: keys[3] ?? mapping.hariTanggal,
-      waktuIbadah: keys[4] ?? mapping.waktuIbadah,
-      jenisIbadah: keys[5] ?? mapping.jenisIbadah,
-    })
-    setParseMessage(`Berhasil memetakan ${keys.length} kolom dari link!`)
-    setPasteUrl('')
-  }
 
   return (
     <AnimatePresence>
@@ -146,70 +124,10 @@ export function SettingsModal({
                 />
               </div>
 
-              {/* Google Form Pre-fill Mapping */}
-              <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
-                  <Link2 className="h-4 w-4" />
-                  <span>Auto-Fill Kolom Google Form</span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  Tempel link <em>Pre-filled</em> dari Google Form sekolah sekali
-                  saja agar kolom Nama, Kelas, Tanggal, Waktu &amp; Jenis Ibadah
-                  otomatis terisi saat dibuka.
-                </p>
-
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={pasteUrl}
-                    onChange={(e) => setPasteUrl(e.target.value)}
-                    placeholder="https://docs.google.com/forms/...&entry.123=..."
-                    className="min-h-[40px] flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleParsePrefilledUrl}
-                    className="min-h-[40px] rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-fg)]"
-                  >
-                    Ekstrak
-                  </button>
-                </div>
-
-                {parseMessage && (
-                  <p className="text-[11px] text-[var(--accent)]">{parseMessage}</p>
-                )}
-
-                <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
-                  {(
-                    [
-                      ['namaSiswa', 'Nama Siswa'],
-                      ['kelas', 'Kelas'],
-                      ['jenisKelamin', 'Jenis Kelamin'],
-                      ['hariTanggal', 'Hari/Tanggal'],
-                      ['waktuIbadah', 'Waktu Ibadah'],
-                      ['jenisIbadah', 'Jenis Ibadah'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <label key={key} className="flex flex-col gap-1">
-                      <span className="text-[var(--text-muted)]">{label}</span>
-                      <input
-                        type="text"
-                        value={mapping[key]}
-                        placeholder="entry.xxxxxx"
-                        onChange={(e) =>
-                          onChangeMapping({ ...mapping, [key]: e.target.value })
-                        }
-                        className="font-mono-nums min-h-[36px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[11px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-                      />
-                    </label>
-                  ))}
-                </div>
-              </div>
-
               {/* Google Docs Auto-Submit */}
               <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
-                  <Bot className="h-4 w-4" />
+                  <FileText className="h-4 w-4" />
                   <span>Kirim Otomatis ke Google Docs</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">

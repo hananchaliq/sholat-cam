@@ -1,26 +1,28 @@
 export const motionTokens = {
   scale: {
     press: 0.96,
+    subtlePress: 0.985,
     pop: 1.02,
   },
   duration: {
-    fast: 0.16,
+    instant: 0.12,
+    fast: 0.18,
     normal: 0.26,
-    slow: 0.4,
+    slow: 0.42,
   },
 } as const
 
 export const springs = {
   snappy: {
     type: 'spring' as const,
-    stiffness: 420,
-    damping: 32,
-    mass: 0.8,
+    stiffness: 460,
+    damping: 34,
+    mass: 0.75,
   },
   smooth: {
     type: 'spring' as const,
-    stiffness: 300,
-    damping: 28,
+    stiffness: 320,
+    damping: 30,
     mass: 0.9,
   },
   gentle: {
@@ -29,19 +31,37 @@ export const springs = {
     damping: 26,
     mass: 1,
   },
+  sheet: {
+    type: 'spring' as const,
+    stiffness: 360,
+    damping: 34,
+    mass: 0.9,
+  },
 } as const
 
 export const panelVariants = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
+  initial: { opacity: 0, y: 12, filter: 'blur(3px)' },
+  animate: {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: springs.smooth,
+  },
+  exit: {
+    opacity: 0,
+    y: -6,
+    filter: 'blur(2px)',
+    transition: { duration: 0.14, ease: 'easeOut' as const },
+  },
 }
 
 export const staggerContainer = {
-  hidden: {},
+  hidden: { opacity: 0 },
   visible: {
+    opacity: 1,
     transition: {
-      staggerChildren: 0.05,
+      staggerChildren: 0.045,
+      delayChildren: 0.02,
     },
   },
 }
@@ -53,4 +73,11 @@ export const staggerItem = {
     y: 0,
     transition: springs.smooth,
   },
+}
+
+export const listItemExit = {
+  opacity: 0,
+  scale: 0.96,
+  y: -6,
+  transition: { duration: 0.16, ease: 'easeOut' as const },
 }

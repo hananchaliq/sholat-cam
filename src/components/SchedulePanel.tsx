@@ -18,7 +18,7 @@ import {
 import { getCurrentCoordinates } from '../lib/locationService'
 import { formatDateInput } from '../lib/prayerDetector'
 import type { PrayerHistoryMap } from '../lib/historyService'
-import { motionTokens, springs } from '../lib/motionTokens'
+import { motionTokens, springs, staggerContainer, staggerItem } from '../lib/motionTokens'
 
 interface SchedulePanelProps {
   history: PrayerHistoryMap
@@ -123,7 +123,7 @@ export function SchedulePanel({
   return (
     <div className="flex flex-col gap-3.5 pb-4">
       {/* Date Navigation */}
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
+      <div className="surface-card flex items-center justify-between gap-2 rounded-2xl p-2.5">
         <button
           type="button"
           aria-label="Hari sebelumnya"
@@ -166,7 +166,7 @@ export function SchedulePanel({
       </div>
 
       {/* Progress & Cloud Sync Summary */}
-      <div className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+      <div className="surface-card space-y-2.5 rounded-2xl p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="font-mono-nums text-sm font-bold text-[var(--text-primary)]">
@@ -222,7 +222,12 @@ export function SchedulePanel({
       </div>
 
       {/* Prayer Schedule List */}
-      <div className="space-y-2">
+      <motion.div
+        variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        className="grid grid-cols-1 gap-2 md:grid-cols-2"
+      >
         {scheduled.map((item) => {
           const record = dayRecords[item.prayer]
           const checked = Boolean(record)
@@ -232,15 +237,16 @@ export function SchedulePanel({
             <motion.button
               key={item.prayer}
               type="button"
+              variants={staggerItem}
               whileTap={{ scale: motionTokens.scale.press }}
               transition={springs.snappy}
               onClick={() =>
                 onTogglePrayer(selectedDate, item.prayer, scheduledTime, !checked)
               }
-              className={`flex min-h-[58px] w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-colors ${
+              className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-colors ${
                 checked
                   ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                  : 'surface-card hover:border-[var(--border-strong)]'
               }`}
             >
               <div className="flex items-center gap-3">
@@ -284,11 +290,10 @@ export function SchedulePanel({
             </motion.button>
           )
         })}
-      </div>
+      </motion.div>
 
       <p className="px-1 text-center text-[11px] text-[var(--text-muted)]">
-        Otomatis tercentang setiap kali foto terkirim. Ketuk baris mana saja
-        untuk menandai/membatalkan secara manual (tersimpan ke Cloud).
+        Otomatis tersinkronisasi dari Google Docs setiap kali foto terkirim.
       </p>
     </div>
   )

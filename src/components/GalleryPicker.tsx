@@ -423,16 +423,16 @@ export function GalleryPicker({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-2.5">
             {visibleItems.map((item) => {
               const isSkipped = item.isDuplicate || item.alreadySubmitted
               return (
                 <div
                   key={item.id}
-                  className={`flex items-center gap-3 rounded-xl border p-2.5 ${
+                  className={`flex items-center gap-3 rounded-2xl border p-2.5 transition-colors ${
                     isSkipped
                       ? 'border-amber-400/35 bg-amber-400/5 opacity-80'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                      : 'surface-card'
                   }`}
                 >
                   <img
