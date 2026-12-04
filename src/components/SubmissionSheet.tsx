@@ -4,7 +4,6 @@ import {
   Check,
   Copy,
   Download,
-  ExternalLink,
   Share2,
   Sparkles,
   Camera,
@@ -23,7 +22,6 @@ import {
   type WorkerConfig,
 } from '../types/ibadah'
 import {
-  buildGoogleFormUrl,
   formatSubmissionSummary,
 } from '../lib/googleFormHelper'
 import { submitPrayerAutomatically } from '../lib/autoSubmitClient'
@@ -69,7 +67,7 @@ export function SubmissionSheet({
   onChangeJenisIbadah,
   detectionReason,
   hasExifDate,
-  mapping,
+  mapping: _mapping,
   onBackToCamera,
   activeBatchId,
   isSentInBatch,
@@ -109,16 +107,6 @@ export function SubmissionSheet({
   }
 
   const sizeKb = Math.round(photo.sizeBytes / 1024)
-  const prefilledUrl = buildGoogleFormUrl(
-    {
-      profile,
-      tanggal,
-      waktu,
-      jenisIbadah,
-    },
-    mapping
-  )
-  const isMapped = Object.values(mapping).some((v) => v.trim().startsWith('entry.'))
 
   const handleSaveOrSharePhoto = async () => {
     const file = new File([photo.blob], photo.fileName, { type: 'image/jpeg' })
@@ -154,7 +142,6 @@ export function SubmissionSheet({
     window.setTimeout(() => setCopied(false), 2000)
   }
 
-  const hasCustomWorker = workerConfig.workerUrl.trim().length > 0
   const alreadyRecorded = isPrayerRecorded(history, tanggal, jenisIbadah)
 
   const handleAutoSubmit = async () => {
