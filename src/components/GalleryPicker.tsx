@@ -135,7 +135,6 @@ export function GalleryPicker({
     const newItems: BatchPhotoItem[] = []
     let failedCount = 0
 
-    const WAJIB_PRAYERS = new Set(['SUBUH', 'DZUHUR', 'ASHAR', 'MAGHRIB', 'ISYA'])
     const concurrency = 2
     for (let i = 0; i < files.length; i += concurrency) {
       const slice = files.slice(i, i + concurrency)
@@ -145,9 +144,7 @@ export function GalleryPicker({
 
       for (const res of results) {
         if (res.status === 'fulfilled') {
-          if (WAJIB_PRAYERS.has(res.value.jenisIbadah)) {
-            newItems.push(res.value)
-          }
+          newItems.push(res.value)
         } else {
           failedCount += 1
         }
