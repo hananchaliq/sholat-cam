@@ -5,6 +5,7 @@ import { SholatCamLogo } from './components/SholatCamLogo'
 import { SplashEntrance } from './components/SplashEntrance'
 import { PinLockScreen } from './components/PinLockScreen'
 import { ModeTabs, type AppMode } from './components/ModeTabs'
+import { PrayerToastBanner } from './components/PrayerToastBanner'
 import { SchedulePanel } from './components/SchedulePanel'
 import { CameraViewfinder } from './components/CameraViewfinder'
 import { GalleryPicker } from './components/GalleryPicker'
@@ -308,6 +309,12 @@ export function App() {
             </button>
           </div>
         </header>
+
+        {/* In-App Prayer Time Notification Banner */}
+        <PrayerToastBanner
+          history={history}
+          onOpenCamera={() => setMode('camera')}
+        />
 
         {/* Mode Switcher */}
         <ModeTabs

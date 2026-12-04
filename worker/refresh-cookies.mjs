@@ -35,9 +35,16 @@ if (!passLine) {
 }
 const ghToken = passLine.slice('password='.length).trim()
 
-// Upload fresh GOOGLE_COOKIES_B64 & clear stale session.enc via python pynacl or direct API
+// Upload fresh GOOGLE_COOKIES_B64 AND delete stale session.enc so Cloud Runner uses the fresh cookies
 execSync(
-  `python -c "import os, json, base64, urllib.request; from nacl import encoding, public; token=os.environ['GH_TK']; val=os.environ['CK_B64']; headers={'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json', 'User-Agent': 'sholat-cam'}; pk=json.loads(urllib.request.urlopen(urllib.request.Request('https://api.github.com/repos/hananchaliq/sholat-cam-runner/actions/secrets/public-key', headers=headers)).read().decode()); pub=public.PublicKey(pk['key'].encode(), encoding.Base64Encoder()); enc=base64.b64encode(public.SealedBox(pub).encrypt(val.encode())).decode(); urllib.request.urlopen(urllib.request.Request('https://api.github.com/repos/hananchaliq/sholat-cam-runner/actions/secrets/GOOGLE_COOKIES_B64', data=json.dumps({'encrypted_value': enc, 'key_id': pk['key_id']}).encode(), headers={**headers, 'Content-Type': 'application/json'}, method='PUT')); print('Cookie Cloud berhasil diperbarui!')"`,
+  `python -c "import os, json, base64, urllib.request, urllib.error; from nacl import encoding, public; token=os.environ['GH_TK']; val=os.environ['CK_B64']; headers={'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json', 'User-Agent': 'sholat-cam'}; pk=json.loads(urllib.request.urlopen(urllib.request.Request('https://api.github.com/repos/hananchaliq/sholat-cam-runner/actions/secrets/public-key', headers=headers)).read().decode()); pub=public.PublicKey(pk['key'].encode(), encoding.Base64Encoder()); enc=base64.b64encode(public.SealedBox(pub).encrypt(val.encode())).decode(); urllib.request.urlopen(urllib.request.Request('https://api.github.com/repos/hananchaliq/sholat-cam-runner/actions/secrets/GOOGLE_COOKIES_B64', data=json.dumps({'encrypted_value': enc, 'key_id': pk['key_id']}).encode(), headers={**headers, 'Content-Type': 'application/json'}, method='PUT'));
+try:
+  meta=json.loads(urllib.request.urlopen(urllib.request.Request('https://api.github.com/repos/hananchaliq/sholat-cam-runner/contents/session.enc', headers=headers)).read().decode());
+  urllib.request.urlopen(urllib.request.Request('https://api.github.com/repos/hananchaliq/sholat-cam-runner/contents/session.enc', data=json.dumps({'message': 'chore: clear stale session.enc', 'sha': meta['sha']}).encode(), headers={**headers, 'Content-Type': 'application/json'}, method='DELETE'));
+  print('Cleared stale session.enc');
+except urllib.error.HTTPError:
+  pass
+print('Cookie Cloud berhasil diperbarui!')"`,
   {
     stdio: 'inherit',
     env: { ...process.env, GH_TK: ghToken, CK_B64: stateB64 },
