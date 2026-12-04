@@ -32,10 +32,6 @@ import {
 } from './lib/themes'
 import {
   fetchDocsHistory,
-  loadLocalHistory,
-  mergeHistory,
-  saveLocalHistory,
-  syncPrayerRecordToCloud,
   type PrayerHistoryMap,
 } from './lib/historyService'
 import type { BatchPhotoItem } from './lib/batchAnalyzer'
@@ -66,9 +62,7 @@ export function App() {
     loadWorkerConfig()
   )
 
-  const [history, setHistory] = useState<PrayerHistoryMap>(() =>
-    loadLocalHistory()
-  )
+  const [history, setHistory] = useState<PrayerHistoryMap>({})
   const [syncingCloud, setSyncingCloud] = useState(false)
 
   const [batchItems, setBatchItems] = useState<BatchPhotoItem[]>([])
@@ -100,11 +94,9 @@ export function App() {
     setSyncingCloud(true)
     const docsId = workerConfig.googleDocsId?.trim() || ''
     if (docsId) {
-      const docsHistory = await fetchDocsHistory(docsId)
-      if (docsHistory) {
-        saveLocalHistory(docsHistory)
-        setHistory(docsHistory)
-      }
+      let docsHistory = await fetchDocsHistory(docsId)
+      if (!docsHistory) docsHistory = await fetchDocsHistory(docsId)
+      if (docsHistory) setHistory(docsHistory)
     }
     setSyncingCloud(false)
   }, [workerConfig.googleDocsId])
@@ -142,26 +134,11 @@ export function App() {
       }
       const next: PrayerHistoryMap = { ...prev, [dateStr]: nextDay }
       if (Object.keys(nextDay).length === 0) delete next[dateStr]
-      saveLocalHistory(next)
       return next
     })
 
-    // Sync asynchronously to Cloud GitHub history.json
-    void syncPrayerRecordToCloud({
-      tanggal: dateStr,
-      jenisIbadah: prayer,
-      waktu: timeStr,
-      source,
-      checked,
-    }).then((cloud) => {
-      if (cloud) {
-        setHistory((prev) => {
-          const merged = mergeHistory(prev, cloud)
-          saveLocalHistory(merged)
-          return merged
-        })
-      }
-    })
+    // Re-sync from Google Docs (single source of truth) shortly after a change
+    window.setTimeout(() => void refreshCloudHistory(), 2500)
   }
 
   const handleChangeTheme = (next: ThemeId) => {
