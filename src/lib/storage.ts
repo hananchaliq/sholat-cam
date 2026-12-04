@@ -51,6 +51,7 @@ export function saveFormMapping(mapping: FormEntryMapping): void {
 export const DEFAULT_WORKER: WorkerConfig = {
   workerUrl: '',
   workerSecret: '',
+  googleDocsId: '',
 }
 
 export function loadWorkerConfig(): WorkerConfig {

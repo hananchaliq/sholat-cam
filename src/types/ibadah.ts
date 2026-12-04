@@ -52,6 +52,7 @@ export interface FormEntryMapping {
 export interface WorkerConfig {
   workerUrl: string
   workerSecret: string
+  googleDocsId?: string
 }
 
 export interface ProcessedPhoto {

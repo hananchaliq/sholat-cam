@@ -241,6 +241,18 @@ export function SettingsModal({
                   placeholder="Worker Secret (opsional)"
                   className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
                 />
+                <input
+                  type="text"
+                  value={workerConfig.googleDocsId || ''}
+                  onChange={(e) =>
+                    onChangeWorkerConfig({
+                      ...workerConfig,
+                      googleDocsId: e.target.value,
+                    })
+                  }
+                  placeholder="Google Docs ID (isi jika kirim ke Jurnal Docs)"
+                  className="font-mono-nums min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                />
               </div>
 
               {/* iPhone PWA Install Guide */}

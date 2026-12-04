@@ -5,18 +5,41 @@ export interface AutoSubmitRequest {
   tanggal: string
   waktu: string
   jenisIbadah: PrayerType
+  catatan?: string
   photoDataUrl: string
   fileName: string
   workerConfig: WorkerConfig
 }
 
 /**
- * Submits a prayer photo via Cloud 24/7 (/api/auto-submit) or a custom Worker URL,
- * polling until completion.
+ * Submits a prayer photo via Google Docs API (/api/docs-submit) when googleDocsId is set,
+ * or via Cloud 24/7 (/api/auto-submit) / custom Worker URL.
  */
 export async function submitPrayerAutomatically(
   req: AutoSubmitRequest
 ): Promise<void> {
+  const docsId = req.workerConfig.googleDocsId?.trim() || ''
+  if (docsId) {
+    const res = await fetch('/api/docs-submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        docId: docsId,
+        tanggal: req.tanggal,
+        waktu: req.waktu,
+        jenisIbadah: req.jenisIbadah,
+        catatan: req.catatan || 'Berjamaah di Masjid',
+        photoBase64: req.photoDataUrl,
+        fileName: req.fileName,
+      }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.error || `Gagal kirim ke Google Docs (${res.status})`)
+    }
+    return
+  }
+
   if (!req.profile.namaSiswa.trim()) {
     throw new Error('Isi Nama Siswa terlebih dahulu sebelum kirim otomatis.')
   }
