@@ -187,9 +187,9 @@ export function GalleryPicker({
   const skippedCount = annotatedItems.filter(
     (item) => item.isDuplicate || item.alreadySubmitted
   ).length
-  const eligibleItems = annotatedItems.filter(
-    (item) => !item.isDuplicate && !item.alreadySubmitted
-  )
+  const eligibleItems = onlyPendingUnique
+    ? annotatedItems.filter((item) => !item.isDuplicate && !item.alreadySubmitted)
+    : annotatedItems.filter((item) => !item.sent)
   const visibleItems = onlyPendingUnique ? eligibleItems : annotatedItems
 
   const handleSendAllEligible = async () => {
