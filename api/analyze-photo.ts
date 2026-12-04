@@ -93,7 +93,7 @@ Balas HANYA JSON valid tanpa markdown dengan struktur:
   "isPrayerPhoto": boolean,
   "detectedDate": "YYYY-MM-DD" atau null jika tidak ada teks tanggal di gambar,
   "detectedTime": "HH:mm" (format 24 jam) atau null jika tidak ada teks jam di gambar,
-  "jenisIbadah": salah satu dari ["MAGHRIB","ISYA","SUBUH","DZUHUR","ASHAR","DHUHA","TAHAJUD","NGAJI BERSAMA","SHALAT JUM'AT"] atau null,
+  "jenisIbadah": salah satu dari ["SUBUH","DZUHUR","ASHAR","MAGHRIB","ISYA"] (gunakan "DZUHUR" untuk Shalat Jum'at; gunakan null jika bukan sholat wajib 5 waktu seperti Dhuha/Tahajud),
   "locationText": string singkat lokasi dari watermark atau null,
   "reason": string singkat bahasa Indonesia (maksimal 12 kata)
 }`

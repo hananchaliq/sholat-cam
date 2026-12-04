@@ -17,6 +17,7 @@ export interface BatchPhotoItem {
   duplicateKey: string
   duplicateCount: number
   sent: boolean
+  timeReadFailed?: boolean
 }
 
 export interface AiAnalysisResponse {
@@ -43,14 +44,23 @@ export async function analyzePhotoWithAi(
     const mimeMatch = header.match(/data:(.*?);/)
     const mimeType = mimeMatch?.[1] || 'image/jpeg'
 
-    const res = await fetch('/api/analyze-photo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64: base64, mimeType }),
-    })
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch('/api/analyze-photo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: base64, mimeType }),
+      })
 
-    if (!res.ok) return null
-    return (await res.json()) as AiAnalysisResponse
+      if (res.ok) {
+        return (await res.json()) as AiAnalysisResponse
+      }
+      if (attempt === 0 && (res.status === 429 || res.status >= 500)) {
+        await new Promise((r) => setTimeout(r, 800))
+        continue
+      }
+      return null
+    }
+    return null
   } catch {
     return null
   }
@@ -97,19 +107,21 @@ export function buildBatchItemFromPhoto(
   ai?: AiAnalysisResponse | null
 ): BatchPhotoItem {
   const aiResult = ai?.result
-  const tanggal =
-    !hasExifDate &&
-    aiResult?.detectedDate &&
-    /^\d{4}-\d{2}-\d{2}$/.test(aiResult.detectedDate)
-      ? aiResult.detectedDate
-      : formatDateInput(photo.capturedAt)
+  const hasAiDate = Boolean(
+    aiResult?.detectedDate && /^\d{4}-\d{2}-\d{2}$/.test(aiResult.detectedDate)
+  )
+  const hasAiTime = Boolean(
+    aiResult?.detectedTime && /^\d{2}:\d{2}$/.test(aiResult.detectedTime)
+  )
+  const timeReadFailed = !hasAiDate && !hasAiTime && !hasExifDate
 
-  const waktu =
-    !hasExifDate &&
-    aiResult?.detectedTime &&
-    /^\d{2}:\d{2}$/.test(aiResult.detectedTime)
-      ? aiResult.detectedTime
-      : formatTimeInput(photo.capturedAt)
+  const tanggal = hasAiDate
+    ? aiResult!.detectedDate!
+    : formatDateInput(photo.capturedAt)
+
+  const waktu = hasAiTime
+    ? aiResult!.detectedTime!
+    : formatTimeInput(photo.capturedAt)
 
   const [y, m, d] = tanggal.split('-').map(Number)
   const [hh, mm] = waktu.split(':').map(Number)
@@ -122,7 +134,9 @@ export function buildBatchItemFromPhoto(
   )
 
   const detected = detectPrayerType(effectiveDate)
-  const jenisIbadah = aiResult?.jenisIbadah ?? detected.prayer
+  const rawPrayer = aiResult?.jenisIbadah ?? detected.prayer
+  const jenisIbadah: PrayerType =
+    rawPrayer === "SHALAT JUM'AT" ? 'DZUHUR' : rawPrayer
 
   return {
     id,
@@ -130,7 +144,9 @@ export function buildBatchItemFromPhoto(
     tanggal,
     waktu,
     jenisIbadah,
-    detectionReason: aiResult?.reason || detected.reason,
+    detectionReason: timeReadFailed
+      ? 'Gagal membaca waktu dari gambar'
+      : aiResult?.reason || detected.reason,
     hasExifDate,
     aiVerified: aiResult ? aiResult.isPrayerPhoto : null,
     aiReason: aiResult?.reason ?? null,
@@ -139,5 +155,6 @@ export function buildBatchItemFromPhoto(
     duplicateKey: `${tanggal}|${jenisIbadah}`,
     duplicateCount: 1,
     sent: false,
+    timeReadFailed,
   }
 }

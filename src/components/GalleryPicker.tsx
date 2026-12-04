@@ -63,7 +63,7 @@ export function GalleryPicker({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [applyWatermark, setApplyWatermark] = useState(false)
   const [useAi, setUseAi] = useState(true)
-  const [onlyPendingUnique, setOnlyPendingUnique] = useState(false)
+  const [onlyPendingUnique, setOnlyPendingUnique] = useState(true)
   const [docsHistory, setDocsHistory] = useState<PrayerHistoryMap>({})
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(
     null
@@ -135,7 +135,8 @@ export function GalleryPicker({
     const newItems: BatchPhotoItem[] = []
     let failedCount = 0
 
-    const concurrency = 3
+    const WAJIB_PRAYERS = new Set(['SUBUH', 'DZUHUR', 'ASHAR', 'MAGHRIB', 'ISYA'])
+    const concurrency = 2
     for (let i = 0; i < files.length; i += concurrency) {
       const slice = files.slice(i, i + concurrency)
       const results = await Promise.allSettled(
@@ -144,7 +145,9 @@ export function GalleryPicker({
 
       for (const res of results) {
         if (res.status === 'fulfilled') {
-          newItems.push(res.value)
+          if (WAJIB_PRAYERS.has(res.value.jenisIbadah)) {
+            newItems.push(res.value)
+          }
         } else {
           failedCount += 1
         }
@@ -153,6 +156,9 @@ export function GalleryPicker({
         done: Math.min(i + concurrency, files.length),
         total: files.length,
       })
+      if (i + concurrency < files.length) {
+        await new Promise((r) => setTimeout(r, 350))
+      }
     }
 
     if (failedCount > 0) {
@@ -172,8 +178,11 @@ export function GalleryPicker({
       }
     }
 
-    // Each import starts a fresh batch (no leftovers from earlier imports).
-    const merged = markDuplicatePrayers(newItems, freshHistory)
+    // Each import starts a fresh batch, keeps only 1 per prayer+date (drops duplicates),
+    // and checks "already submitted" strictly against Google Docs.
+    const merged = markDuplicatePrayers(newItems, freshHistory).filter(
+      (item) => item.timeReadFailed || !item.isDuplicate
+    )
     onUpdateBatch(merged)
     setProgress(null)
     if (inputRef.current) inputRef.current.value = ''
