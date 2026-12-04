@@ -7,6 +7,7 @@ import {
   Cloud,
   RefreshCw,
   Clock,
+  Bell,
 } from 'lucide-react'
 import type { PrayerType } from '../types/ibadah'
 import {
@@ -49,6 +50,52 @@ export function SchedulePanel({
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(
     null
   )
+  const [pushStatus, setPushStatus] = useState<string | null>(null)
+  const [subscribing, setSubscribing] = useState(false)
+
+  const handleEnablePush = async () => {
+    if (subscribing) return
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setPushStatus('Di iPhone: wajib Add to Home Screen dulu lalu buka dari ikonnya.')
+      return
+    }
+    setSubscribing(true)
+    setPushStatus(null)
+    try {
+      const perm = await Notification.requestPermission()
+      if (perm !== 'granted') {
+        setPushStatus('Izin notifikasi ditolak.')
+        return
+      }
+      const keyRes = await fetch('/api/push-subscribe')
+      const { publicKey } = (await keyRes.json()) as { publicKey?: string }
+      if (!publicKey) throw new Error('Kunci push belum siap')
+
+      const pad = '='.repeat((4 - (publicKey.length % 4)) % 4)
+      const base64 = (publicKey + pad).replace(/-/g, '+').replace(/_/g, '/')
+      const raw = window.atob(base64)
+      const appServerKey = new Uint8Array(raw.length)
+      for (let i = 0; i < raw.length; i++) appServerKey[i] = raw.charCodeAt(i)
+
+      const reg = await navigator.serviceWorker.ready
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: appServerKey,
+      })
+
+      const saveRes = await fetch('/api/push-subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(sub.toJSON()),
+      })
+      if (!saveRes.ok) throw new Error('Gagal menyimpan langganan notif')
+      setPushStatus('Notifikasi aktif! Akan muncul di layar kunci saat masuk waktu sholat.')
+    } catch (err) {
+      setPushStatus(err instanceof Error ? err.message : 'Gagal mengaktifkan notifikasi')
+    } finally {
+      setSubscribing(false)
+    }
+  }
 
   useEffect(() => {
     getCurrentCoordinates()
@@ -150,6 +197,27 @@ export function SchedulePanel({
             className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
             style={{ width: `${Math.round((wajibDone / wajibItems.length) * 100)}%` }}
           />
+        </div>
+
+        <div className="flex flex-col gap-1.5 pt-1">
+          <button
+            type="button"
+            disabled={subscribing}
+            onClick={() => void handleEnablePush()}
+            className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent)]"
+          >
+            <Bell className="h-3.5 w-3.5" />
+            <span>
+              {subscribing
+                ? 'Mengaktifkan Notifikasi...'
+                : 'Aktifkan Notifikasi Waktu Sholat (Lock Screen)'}
+            </span>
+          </button>
+          {pushStatus && (
+            <p className="text-center text-[11px] font-medium text-[var(--text-muted)]">
+              {pushStatus}
+            </p>
+          )}
         </div>
       </div>
 
