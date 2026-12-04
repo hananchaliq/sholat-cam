@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { put, del } from '@vercel/blob'
 
 const MAX_BODY_BYTES = 2_500_000
 
@@ -129,62 +130,24 @@ export default async function handler(
   }
 
   let token = ''
-  let tempFileId = ''
+  let tempBlobUrl = ''
 
   try {
     token = await getGoogleAccessToken(sa)
 
-    // 1. Upload temporary image to Google Drive
+    // 1. Upload temporary image to Vercel Blob (public URL for Google Docs insertInlineImage)
     const cleanBase64 = String(body.photoBase64).replace(
       /^data:image\/\w+;base64,/,
       ''
     )
     const imgBuffer = Buffer.from(cleanBase64, 'base64')
-    const boundary = `sholatcam_${Date.now()}`
-    const metadata = JSON.stringify({
-      name: body.fileName || `sholat_${Date.now()}.jpg`,
-      mimeType: 'image/jpeg',
+    const safeName = (body.fileName || `sholat_${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_')
+    const blob = await put(`sholat-temp/${Date.now()}-${safeName}`, imgBuffer, {
+      access: 'public',
+      contentType: 'image/jpeg',
     })
-
-    const multipartBody = Buffer.concat([
-      Buffer.from(
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: image/jpeg\r\n\r\n`
-      ),
-      imgBuffer,
-      Buffer.from(`\r\n--${boundary}--`),
-    ])
-
-    const uploadRes = await fetch(
-      'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': `multipart/related; boundary=${boundary}`,
-        },
-        body: multipartBody,
-      }
-    )
-    if (!uploadRes.ok) {
-      throw new Error(`Gagal upload sementara ke Drive (${uploadRes.status})`)
-    }
-    const uploaded = (await uploadRes.json()) as { id: string }
-    tempFileId = uploaded.id
-
-    // Make temporary file readable so Google Docs insertInlineImage can fetch it
-    await fetch(
-      `https://www.googleapis.com/drive/v3/files/${tempFileId}/permissions`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ role: 'reader', type: 'anyone' }),
-      }
-    )
-
-    const imageUri = `https://drive.google.com/uc?export=view&id=${tempFileId}`
+    tempBlobUrl = blob.url
+    const imageUri = blob.url
 
     // 2. Fetch Google Docs with tabs
     const docRes = await fetch(
@@ -370,15 +333,9 @@ export default async function handler(
       error: err instanceof Error ? err.message : 'Gagal mengirim ke Google Docs',
     })
   } finally {
-    // Always delete temporary file from Drive so no duplicate files remain
-    if (token && tempFileId) {
-      await fetch(
-        `https://www.googleapis.com/drive/v3/files/${tempFileId}`,
-        {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      ).catch(() => {})
+    // Always delete temporary blob so no leftover files remain
+    if (tempBlobUrl) {
+      await del(tempBlobUrl).catch(() => {})
     }
   }
 }
