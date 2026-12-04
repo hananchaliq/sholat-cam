@@ -349,6 +349,7 @@ export function App() {
                   history={history}
                   batchItems={batchItems}
                   onUpdateBatch={setBatchItems}
+                onHistoryLoaded={setHistory}
                   onSelectForSubmit={handleSelectBatchItem}
                   onRecordSubmitted={(d, p, w, src) =>
                     updatePrayerRecord(d, p, w, src, true)

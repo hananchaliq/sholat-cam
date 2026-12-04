@@ -31,7 +31,7 @@ import {
   type BatchPhotoItem,
 } from '../lib/batchAnalyzer'
 import { submitPrayerAutomatically } from '../lib/autoSubmitClient'
-import type { PrayerHistoryMap } from '../lib/historyService'
+import { fetchDocsHistory, type PrayerHistoryMap } from '../lib/historyService'
 import { motionTokens, springs } from '../lib/motionTokens'
 
 interface GalleryPickerProps {
@@ -40,6 +40,7 @@ interface GalleryPickerProps {
   history: PrayerHistoryMap
   batchItems: BatchPhotoItem[]
   onUpdateBatch: (items: BatchPhotoItem[]) => void
+  onHistoryLoaded: (history: PrayerHistoryMap) => void
   onSelectForSubmit: (item: BatchPhotoItem) => void
   onRecordSubmitted: (
     tanggal: string,
@@ -55,6 +56,7 @@ export function GalleryPicker({
   history,
   batchItems,
   onUpdateBatch,
+  onHistoryLoaded,
   onSelectForSubmit,
   onRecordSubmitted,
 }: GalleryPickerProps) {
@@ -156,7 +158,20 @@ export function GalleryPicker({
       setErrorMsg(`${failedCount} file gagal dibaca (pastikan format gambar valid).`)
     }
 
-    const merged = markDuplicatePrayers([...batchItems, ...newItems], history)
+    // Fresh Google Docs history is the only source of truth for "already submitted".
+    const docsId = workerConfig.googleDocsId?.trim() || ''
+    let freshHistory: PrayerHistoryMap = history
+    if (docsId) {
+      const fetched =
+        (await fetchDocsHistory(docsId)) ?? (await fetchDocsHistory(docsId))
+      if (fetched) {
+        freshHistory = fetched
+        onHistoryLoaded(fetched)
+      }
+    }
+
+    // Each import starts a fresh batch (no leftovers from earlier imports).
+    const merged = markDuplicatePrayers(newItems, freshHistory)
     onUpdateBatch(merged)
     setProgress(null)
     if (inputRef.current) inputRef.current.value = ''
