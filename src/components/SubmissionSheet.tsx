@@ -1,32 +1,32 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import {
+  Camera,
   Check,
+  CheckCircle2,
   Copy,
   Download,
+  Expand,
+  Images,
+  RefreshCw,
+  Send,
   Share2,
   Sparkles,
-  Camera,
-  CheckCircle2,
-  Send,
-  RefreshCw,
 } from 'lucide-react'
 import {
   JENIS_KELAMIN_OPTIONS,
   KELAS_OPTIONS,
-  PRAYER_OPTIONS,
   type FormEntryMapping,
   type PrayerType,
   type ProcessedPhoto,
   type StudentProfile,
   type WorkerConfig,
 } from '../types/ibadah'
-import {
-  formatSubmissionSummary,
-} from '../lib/googleFormHelper'
+import { formatSubmissionSummary } from '../lib/googleFormHelper'
 import { submitPrayerAutomatically } from '../lib/autoSubmitClient'
 import { isPrayerRecorded, type PrayerHistoryMap } from '../lib/historyService'
 import { motionTokens, springs } from '../lib/motionTokens'
+import { PhotoLightbox } from './PhotoLightbox'
 
 interface SubmissionSheetProps {
   photo: ProcessedPhoto | null
@@ -42,6 +42,7 @@ interface SubmissionSheetProps {
   hasExifDate: boolean | null
   mapping: FormEntryMapping
   onBackToCamera: () => void
+  onSwitchToGallery?: () => void
   activeBatchId: string | null
   isSentInBatch: boolean
   onMarkBatchSent: (id: string) => void
@@ -53,7 +54,15 @@ interface SubmissionSheetProps {
     waktu: string,
     source: 'auto' | 'manual'
   ) => void
+  onNotify?: (type: 'success' | 'error' | 'info', text: string) => void
 }
+
+const WAJIB_TABS: PrayerType[] = ['SUBUH', 'DZUHUR', 'ASHAR', 'MAGHRIB', 'ISYA']
+const CATATAN_PRESETS = [
+  'Berjamaah di Masjid',
+  'Berjamaah di Mushola',
+  'Munfarid di Rumah',
+] as const
 
 export function SubmissionSheet({
   photo,
@@ -69,15 +78,19 @@ export function SubmissionSheet({
   hasExifDate,
   mapping: _mapping,
   onBackToCamera,
+  onSwitchToGallery,
   activeBatchId,
   isSentInBatch,
   onMarkBatchSent,
   workerConfig,
   history,
   onRecordSubmitted,
+  onNotify,
 }: SubmissionSheetProps) {
   const [copied, setCopied] = useState(false)
   const [photoSaved, setPhotoSaved] = useState(false)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [catatan, setCatatan] = useState('Berjamaah di Masjid')
   const [autoSubmitting, setAutoSubmitting] = useState(false)
   const [autoStatus, setAutoStatus] = useState<{
     type: 'success' | 'error'
@@ -86,27 +99,51 @@ export function SubmissionSheet({
 
   if (!photo) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
-        <Camera className="h-9 w-9 text-[var(--text-muted)]" />
-        <p className="text-sm font-semibold text-[var(--text-primary)]">
-          Belum ada foto dipilih
-        </p>
-        <p className="max-w-xs text-xs text-[var(--text-muted)]">
-          Ambil foto langsung di tab Kamera atau import foto sholat dari tab
-          Galeri terlebih dahulu.
-        </p>
-        <button
-          type="button"
-          onClick={onBackToCamera}
-          className="mt-1 min-h-[44px] rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-fg)]"
-        >
-          Buka Kamera
-        </button>
+      <div className="surface-card mx-auto flex max-w-md flex-col items-center justify-center gap-4 rounded-[26px] p-8 text-center">
+        <Camera className="h-10 w-10 text-[var(--accent)]" />
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-[var(--text-primary)]">
+            Belum ada foto untuk dikirim
+          </h2>
+          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+            Ambil foto sholat langsung dengan watermark GPS atau pilih foto dari
+            galeri terlebih dahulu.
+          </p>
+        </div>
+        <div className="flex w-full flex-wrap justify-center gap-2 pt-1">
+          <motion.button
+            type="button"
+            whileTap={{ scale: motionTokens.scale.press }}
+            transition={springs.snappy}
+            onClick={onBackToCamera}
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-xs font-bold text-[var(--accent-fg)]"
+          >
+            <Camera className="h-4 w-4" />
+            <span>Buka Kamera</span>
+          </motion.button>
+          {onSwitchToGallery && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: motionTokens.scale.press }}
+              transition={springs.snappy}
+              onClick={onSwitchToGallery}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-4 text-xs font-semibold text-[var(--text-primary)]"
+            >
+              <Images className="h-4 w-4 text-[var(--accent)]" />
+              <span>Import Galeri</span>
+            </motion.button>
+          )}
+        </div>
       </div>
     )
   }
 
   const sizeKb = Math.round(photo.sizeBytes / 1024)
+  const normalizedPrayer: PrayerType =
+    jenisIbadah === "SHALAT JUM'AT" ? 'DZUHUR' : jenisIbadah
+  const alreadyRecorded =
+    isPrayerRecorded(history, tanggal, normalizedPrayer) ||
+    isPrayerRecorded(history, tanggal, jenisIbadah)
 
   const handleSaveOrSharePhoto = async () => {
     const file = new File([photo.blob], photo.fileName, { type: 'image/jpeg' })
@@ -114,7 +151,7 @@ export function SubmissionSheet({
       try {
         await navigator.share({
           files: [file],
-          title: `Dokumentasi ${jenisIbadah}`,
+          title: `Dokumentasi ${normalizedPrayer}`,
         })
         setPhotoSaved(true)
         return
@@ -128,6 +165,7 @@ export function SubmissionSheet({
     link.download = photo.fileName
     link.click()
     setPhotoSaved(true)
+    onNotify?.('info', 'Foto berhasil disimpan ke perangkat')
   }
 
   const handleCopySummary = async () => {
@@ -135,14 +173,20 @@ export function SubmissionSheet({
       profile,
       tanggal,
       waktu,
-      jenisIbadah,
+      jenisIbadah: normalizedPrayer,
     })
-    await navigator.clipboard.writeText(summary)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 2000)
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard tidak tersedia di browser ini')
+      }
+      await navigator.clipboard.writeText(summary)
+      setCopied(true)
+      onNotify?.('info', 'Ringkasan data sholat tersalin')
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      onNotify?.('error', 'Gagal menyalin ringkasan ke clipboard')
+    }
   }
-
-  const alreadyRecorded = isPrayerRecorded(history, tanggal, jenisIbadah)
 
   const handleAutoSubmit = async () => {
     if (autoSubmitting) return
@@ -154,278 +198,336 @@ export function SubmissionSheet({
         profile,
         tanggal,
         waktu,
-        jenisIbadah,
+        jenisIbadah: normalizedPrayer,
+        catatan: catatan.trim() || 'Berjamaah di Masjid',
         photoDataUrl: photo.dataUrl,
         fileName: photo.fileName,
         workerConfig,
       })
 
-      onRecordSubmitted(tanggal, jenisIbadah, waktu, 'auto')
+      onRecordSubmitted(tanggal, normalizedPrayer, waktu, 'auto')
       if (activeBatchId) onMarkBatchSent(activeBatchId)
-      setAutoStatus({
-        type: 'success',
-        message: 'Berhasil dikirim otomatis & tercentang di Jadwal!',
-      })
+      const msg = `Berhasil dikirim ke tab ${normalizedPrayer} di Google Docs!`
+      setAutoStatus({ type: 'success', message: msg })
+      onNotify?.('success', msg)
     } catch (err) {
-      setAutoStatus({
-        type: 'error',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Tidak dapat terhubung ke layanan kirim otomatis.',
-      })
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Tidak dapat terhubung ke layanan Google Docs.'
+      setAutoStatus({ type: 'error', message: msg })
+      onNotify?.('error', msg)
     } finally {
       setAutoSubmitting(false)
     }
   }
 
   return (
-    <div className="flex flex-col gap-4 pb-4">
-      {/* Photo preview + compression proof */}
-      <div className="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-        <img
-          src={photo.dataUrl}
-          alt="Preview dokumentasi sholat"
-          className="h-24 w-20 shrink-0 rounded-xl object-cover"
-        />
-        <div className="min-w-0 flex-1 space-y-1.5">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:items-start lg:gap-6">
+      {/* Left Column: Inspectable Photo Card */}
+      <div className="surface-card flex flex-col gap-3.5 rounded-[24px] p-3.5 lg:sticky lg:top-6">
+        <button
+          type="button"
+          onClick={() => setLightboxOpen(true)}
+          className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-black/40 lg:aspect-square"
+        >
+          <img
+            src={photo.dataUrl}
+            alt="Preview dokumentasi sholat"
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+          />
+          <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/65 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-md">
+            <Expand className="h-3 w-3" />
+            <span>Perbesar</span>
+          </span>
+        </button>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono-nums rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
+            <span className="font-mono-nums rounded-lg bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
               {sizeKb} KB / 1024 KB
             </span>
-            <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">
+            <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--text-muted)]">
               {photo.source === 'camera' ? 'Kamera GPS' : 'Galeri'}
             </span>
           </div>
-          <p className="text-xs font-medium text-[var(--text-primary)]">
-            {hasExifDate === false
-              ? 'Waktu dari file / AI (EXIF asli tidak ditemukan)'
-              : 'Waktu otomatis terbaca dari foto'}
-          </p>
+
           <button
             type="button"
             onClick={() => void handleSaveOrSharePhoto()}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-primary)]"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-ring)]"
           >
             {typeof navigator.share === 'function' ? (
               <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
             ) : (
               <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
             )}
-            <span>
-              {photoSaved
-                ? 'Foto Siap di Perangkat'
-                : 'Simpan / Bagikan Foto (≤ 1 MB)'}
-            </span>
+            <span>{photoSaved ? 'Tersimpan' : 'Simpan / Bagikan'}</span>
           </button>
         </div>
-      </div>
 
-      {/* Auto-detected Prayer Type */}
-      <section className="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Jenis Ibadah
-          </h2>
-          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)]">
-            <Sparkles className="h-3 w-3" />
-            {detectionReason}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-3 gap-1.5">
-          {PRAYER_OPTIONS.map((option) => {
-            const selected = jenisIbadah === option
-            return (
-              <motion.button
-                key={option}
-                type="button"
-                whileTap={{ scale: motionTokens.scale.press }}
-                transition={springs.snappy}
-                onClick={() => onChangeJenisIbadah(option)}
-                className={`min-h-[40px] rounded-xl border px-2 py-2 text-[11px] font-semibold transition-colors ${
-                  selected
-                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {option}
-              </motion.button>
-            )
-          })}
-        </div>
-      </section>
-
-      {/* Date & Time */}
-      <section className="grid grid-cols-2 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Hari / Tanggal
-          </span>
-          <input
-            type="date"
-            value={tanggal}
-            onChange={(e) => onChangeTanggal(e.target.value)}
-            className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-          />
-        </label>
-
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Waktu Ibadah
-          </span>
-          <input
-            type="time"
-            value={waktu}
-            onChange={(e) => onChangeWaktu(e.target.value)}
-            className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-          />
-        </label>
-      </section>
-
-      {/* Student Profile (saved locally) */}
-      <section className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          Data Siswa (Tersimpan di HP)
-        </h2>
-
-        <input
-          type="text"
-          placeholder="Nama Lengkap Siswa"
-          value={profile.namaSiswa}
-          onChange={(e) =>
-            onUpdateProfile({ ...profile, namaSiswa: e.target.value })
-          }
-          className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
-        />
-
-        <div className="grid grid-cols-2 gap-2">
-          <select
-            aria-label="Kelas"
-            value={profile.kelas}
-            onChange={(e) =>
-              onUpdateProfile({
-                ...profile,
-                kelas: e.target.value as StudentProfile['kelas'],
-              })
-            }
-            className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-          >
-            <option value="">Pilih Kelas</option>
-            {KELAS_OPTIONS.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Jenis Kelamin"
-            value={profile.jenisKelamin}
-            onChange={(e) =>
-              onUpdateProfile({
-                ...profile,
-                jenisKelamin: e.target.value as StudentProfile['jenisKelamin'],
-              })
-            }
-            className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-          >
-            <option value="">Jenis Kelamin</option>
-            {JENIS_KELAMIN_OPTIONS.map((jk) => (
-              <option key={jk} value={jk}>
-                {jk}
-              </option>
-            ))}
-          </select>
-        </div>
-      </section>
-
-      {/* Final Actions */}
-      <div className="flex flex-col gap-2">
-        {alreadyRecorded && (
-          <div className="rounded-xl border border-emerald-600/40 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-500">
-            Catatan: <strong>{jenisIbadah}</strong> pada{' '}
-            <span className="font-mono-nums">{tanggal}</span> sudah tercentang
-            di Jadwal (sudah pernah dikirim).
-          </div>
-        )}
-
-        <motion.button
-          type="button"
-          disabled={autoSubmitting}
-          onClick={() => void handleAutoSubmit()}
-          whileTap={{ scale: motionTokens.scale.press }}
-          transition={springs.snappy}
-          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-lg disabled:opacity-60"
-        >
-          {autoSubmitting ? (
-            <RefreshCw className="h-4 w-4 animate-spin" />
-          ) : (
-            <Send className="h-4 w-4" />
-          )}
-          <span>
-            {autoSubmitting
-              ? 'Mengirim ke Google Docs...'
-              : 'Kirim Otomatis ke Google Docs'}
-          </span>
-        </motion.button>
-
-        {autoStatus && (
-          <div
-            role="status"
-            className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-              autoStatus.type === 'success'
-                ? 'border-emerald-600/40 bg-emerald-500/15 text-emerald-500'
-                : 'border-red-800/50 bg-red-900/15 text-red-600'
-            }`}
-          >
-            {autoStatus.message}
-          </div>
-        )}
-
-        {activeBatchId && (
-          <button
-            type="button"
-            onClick={() => onMarkBatchSent(activeBatchId)}
-            className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2 text-xs font-semibold ${
-              isSentInBatch
-                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-            }`}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            <span>
-              {isSentInBatch
-                ? 'Ditandai Sudah Dikirim'
-                : 'Tandai Sudah Dikirim di Antrian'}
-            </span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => void handleCopySummary()}
-          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
-        >
-          {copied ? (
-            <>
-              <Check className="h-4 w-4 text-[var(--accent)]" />
-              <span>Ringkasan Data Tersalin</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-4 w-4 text-[var(--text-muted)]" />
-              <span>Salin Ringkasan Data</span>
-            </>
-          )}
-        </button>
-
-        <p className="px-1 text-center text-[11px] leading-relaxed text-[var(--text-muted)]">
-          Foto dan data sholat akan langsung masuk ke tab{' '}
-          <strong>{jenisIbadah}</strong> di Google Docs jurnalmu, dan file
-          sementara di Drive otomatis dihapus setelah berhasil.
+        <p className="px-0.5 text-[11px] text-[var(--text-muted)]">
+          {hasExifDate === false
+            ? 'Waktu diekstrak dari watermark gambar (EXIF file tidak ditemukan).'
+            : 'Waktu otomatis terbaca dari foto. Pastikan jam sudah sesuai watermark.'}
         </p>
       </div>
+
+      {/* Right Column: Unified Structured Editor & Submit CTA */}
+      <div className="surface-card flex flex-col divide-y divide-[var(--border-subtle)] rounded-[24px]">
+        {/* Section 1: Prayer Type (5 Wajib Tabs) */}
+        <section className="space-y-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-bold text-[var(--text-primary)]">
+              Tab Tujuan Google Docs
+            </h2>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent)]">
+              <Sparkles className="h-3 w-3" />
+              {detectionReason}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-5 gap-1.5 rounded-2xl bg-[var(--bg-app)] p-1">
+            {WAJIB_TABS.map((option) => {
+              const selected = normalizedPrayer === option
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => onChangeJenisIbadah(option)}
+                  className={`relative flex min-h-[40px] items-center justify-center rounded-xl px-1 text-[11px] font-bold transition-colors ${
+                    selected
+                      ? 'text-[var(--accent-fg)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {selected && (
+                    <motion.span
+                      layoutId="submit-prayer-pill"
+                      transition={springs.snappy}
+                      className="absolute inset-0 rounded-xl bg-[var(--accent)]"
+                    />
+                  )}
+                  <span className="relative z-10 truncate">{option}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        {/* Section 2: Date, Time & Catatan */}
+        <section className="space-y-3.5 p-4 sm:p-5">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                Tanggal
+              </span>
+              <input
+                type="date"
+                value={tanggal}
+                onChange={(e) => onChangeTanggal(e.target.value)}
+                className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                Waktu (24 Jam)
+              </span>
+              <input
+                type="time"
+                value={waktu}
+                onChange={(e) => onChangeWaktu(e.target.value)}
+                className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="space-y-2">
+            <label
+              htmlFor="submit-catatan-input"
+              className="block text-xs font-semibold text-[var(--text-muted)]"
+            >
+              Catatan Kolom Docs
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {CATATAN_PRESETS.map((preset) => {
+                const active = catatan === preset
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setCatatan(preset)}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? 'border-[var(--accent-ring)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                )
+              })}
+            </div>
+            <input
+              id="submit-catatan-input"
+              type="text"
+              value={catatan}
+              onChange={(e) => setCatatan(e.target.value)}
+              placeholder="Contoh: Berjamaah di Masjid"
+              className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+        </section>
+
+        {/* Section 3: Student Profile */}
+        <section className="space-y-2.5 p-4 sm:p-5">
+          <h2 className="text-xs font-bold text-[var(--text-primary)]">
+            Identitas Siswa
+          </h2>
+          <input
+            type="text"
+            aria-label="Nama Lengkap Siswa"
+            placeholder="Nama Lengkap Siswa"
+            value={profile.namaSiswa}
+            onChange={(e) =>
+              onUpdateProfile({ ...profile, namaSiswa: e.target.value })
+            }
+            className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              aria-label="Kelas"
+              value={profile.kelas}
+              onChange={(e) =>
+                onUpdateProfile({
+                  ...profile,
+                  kelas: e.target.value as StudentProfile['kelas'],
+                })
+              }
+              className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+            >
+              <option value="">Pilih Kelas</option>
+              {KELAS_OPTIONS.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Jenis Kelamin"
+              value={profile.jenisKelamin}
+              onChange={(e) =>
+                onUpdateProfile({
+                  ...profile,
+                  jenisKelamin: e.target.value as StudentProfile['jenisKelamin'],
+                })
+              }
+              className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+            >
+              <option value="">Jenis Kelamin</option>
+              {JENIS_KELAMIN_OPTIONS.map((jk) => (
+                <option key={jk} value={jk}>
+                  {jk}
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+
+        {/* Section 4: Primary Action & Status */}
+        <section className="space-y-2.5 p-4 sm:p-5">
+          {alreadyRecorded && (
+            <div className="rounded-xl border border-[var(--accent-ring)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)]">
+              <strong>{normalizedPrayer}</strong> pada{' '}
+              <span className="font-mono-nums">{tanggal}</span> sudah tercatat di
+              Google Docs. Kamu tetap bisa mengirim ulang jika diperlukan.
+            </div>
+          )}
+
+          <motion.button
+            type="button"
+            disabled={autoSubmitting}
+            onClick={() => void handleAutoSubmit()}
+            whileTap={{ scale: motionTokens.scale.press }}
+            transition={springs.snappy}
+            className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-lg disabled:opacity-60"
+          >
+            {autoSubmitting ? (
+              <RefreshCw className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+            <span>
+              {autoSubmitting
+                ? `Mengirim ke tab ${normalizedPrayer}...`
+                : `Kirim ke Google Docs (${normalizedPrayer})`}
+            </span>
+          </motion.button>
+
+          {autoStatus && (
+            <div
+              role="status"
+              className={`rounded-xl border px-3 py-2.5 text-xs font-semibold ${
+                autoStatus.type === 'success'
+                  ? 'border-[var(--accent-ring)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)]'
+              }`}
+            >
+              {autoStatus.message}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {activeBatchId && (
+              <button
+                type="button"
+                onClick={() => onMarkBatchSent(activeBatchId)}
+                className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                  isSentInBatch
+                    ? 'border-[var(--accent-ring)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)]'
+                }`}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>{isSentInBatch ? 'Ditandai Terkirim' : 'Tandai Terkirim'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void handleCopySummary()}
+              className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] ${
+                !activeBatchId ? 'sm:col-span-2' : ''
+              }`}
+            >
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4 text-[var(--accent)]" />
+                  <span>Ringkasan Tersalin</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 text-[var(--text-muted)]" />
+                  <span>Salin Ringkasan Data</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <p className="pt-0.5 text-center text-[11px] leading-relaxed text-[var(--text-muted)]">
+            Foto langsung disisipkan ke tab <strong>{normalizedPrayer}</strong> di
+            Google Docs, lalu file sementara di cloud langsung dihapus otomatis
+            tanpa meninggalkan duplikat di Drive.
+          </p>
+        </section>
+      </div>
+
+      <PhotoLightbox
+        src={lightboxOpen ? photo.dataUrl : null}
+        caption={`${normalizedPrayer} · ${tanggal} ${waktu}`}
+        onClose={() => setLightboxOpen(false)}
+      />
     </div>
   )
 }

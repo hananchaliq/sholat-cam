@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import {
-  ImagePlus,
-  Sparkles,
   AlertCircle,
-  Filter,
   CheckCircle2,
-  Trash2,
-  Send,
+  Expand,
+  Filter,
+  ImagePlus,
   RefreshCw,
+  Send,
+  Sparkles,
+  Trash2,
 } from 'lucide-react'
 import type {
   LocationInfo,
@@ -32,7 +33,8 @@ import {
 } from '../lib/batchAnalyzer'
 import { submitPrayerAutomatically } from '../lib/autoSubmitClient'
 import { fetchDocsHistory, type PrayerHistoryMap } from '../lib/historyService'
-import { motionTokens, springs } from '../lib/motionTokens'
+import { listItemExit, motionTokens, springs } from '../lib/motionTokens'
+import { PhotoLightbox } from './PhotoLightbox'
 
 interface GalleryPickerProps {
   profile: StudentProfile
@@ -48,7 +50,16 @@ interface GalleryPickerProps {
     waktu: string,
     source: 'auto' | 'manual'
   ) => void
+  onNotify?: (type: 'success' | 'error' | 'info', text: string) => void
 }
+
+const WAJIB_SELECT_OPTIONS: PrayerType[] = [
+  'SUBUH',
+  'DZUHUR',
+  'ASHAR',
+  'MAGHRIB',
+  'ISYA',
+]
 
 export function GalleryPicker({
   profile,
@@ -59,12 +70,18 @@ export function GalleryPicker({
   onHistoryLoaded,
   onSelectForSubmit,
   onRecordSubmitted,
+  onNotify,
 }: GalleryPickerProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [applyWatermark, setApplyWatermark] = useState(false)
   const [useAi, setUseAi] = useState(true)
   const [onlyPendingUnique, setOnlyPendingUnique] = useState(true)
   const [docsHistory, setDocsHistory] = useState<PrayerHistoryMap>({})
+  const [isDragging, setIsDragging] = useState(false)
+  const [lightboxItem, setLightboxItem] = useState<{
+    src: string
+    caption: string
+  } | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(
     null
   )
@@ -93,7 +110,7 @@ export function GalleryPicker({
       canvas = await renderPhotoWithWatermark(img, {
         location,
         capturedAt: exif.capturedAt,
-        note: profile.customNote || 'Captured by GPS Map Camera',
+        note: profile.customNote || 'Captured by GPS Map Hanan',
       })
     } else {
       canvas = document.createElement('canvas')
@@ -123,10 +140,7 @@ export function GalleryPicker({
     )
   }
 
-  const handleFilesChange = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const files = Array.from(event.target.files ?? [])
+  const processFilesList = async (files: File[]) => {
     if (files.length === 0) return
 
     setErrorMsg(null)
@@ -159,7 +173,9 @@ export function GalleryPicker({
     }
 
     if (failedCount > 0) {
-      setErrorMsg(`${failedCount} file gagal dibaca (pastikan format gambar valid).`)
+      setErrorMsg(
+        `${failedCount} file gagal dibaca (pastikan format gambar valid).`
+      )
     }
 
     // Fresh Google Docs history is the only source of truth for "already submitted".
@@ -175,8 +191,6 @@ export function GalleryPicker({
       }
     }
 
-    // Each import starts a fresh batch, keeps only 1 per prayer+date (drops duplicates),
-    // and checks "already submitted" strictly against Google Docs.
     const merged = markDuplicatePrayers(newItems, freshHistory).filter(
       (item) => item.timeReadFailed || !item.isDuplicate
     )
@@ -186,13 +200,32 @@ export function GalleryPicker({
 
     if (files.length === 1 && newItems.length === 1) {
       onSelectForSubmit(merged[merged.length - 1])
+    } else if (merged.length > 0) {
+      onNotify?.('info', `${merged.length} foto siap ditinjau dan dikirim ke Docs`)
     }
+  }
+
+  const handleFilesChange = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(event.target.files ?? [])
+    await processFilesList(files)
+  }
+
+  const handleDrop = async (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault()
+    setIsDragging(false)
+    const files = Array.from(e.dataTransfer.files ?? []).filter((f) =>
+      f.type.startsWith('image/')
+    )
+    await processFilesList(files)
   }
 
   const annotatedItems = markDuplicatePrayers(batchItems, docsHistory)
   const skippedCount = annotatedItems.filter(
     (item) => item.isDuplicate || item.alreadySubmitted
   ).length
+
   const handleUpdateItem = (
     id: string,
     patch: Partial<Pick<BatchPhotoItem, 'jenisIbadah' | 'tanggal' | 'waktu'>>
@@ -215,13 +248,10 @@ export function GalleryPicker({
 
   const handleSendAllEligible = async () => {
     if (batchSending || eligibleItems.length === 0) return
-    if (!profile.namaSiswa.trim()) {
-      setErrorMsg('Isi Nama Siswa terlebih dahulu di tab Kirim sebelum kirim massal.')
-      return
-    }
 
     setErrorMsg(null)
     let working = [...annotatedItems]
+    let sentTotal = 0
 
     for (let i = 0; i < eligibleItems.length; i++) {
       const target = eligibleItems[i]
@@ -242,171 +272,200 @@ export function GalleryPicker({
           workerConfig,
         })
 
+        sentTotal += 1
         onRecordSubmitted(target.tanggal, target.jenisIbadah, target.waktu, 'auto')
         working = working.map((it) =>
           it.id === target.id ? { ...it, sent: true, alreadySubmitted: true } : it
         )
         onUpdateBatch(working)
       } catch (err) {
-        setErrorMsg(
-          `Berhenti pada ${target.jenisIbadah} (${target.tanggal}): ${
-            err instanceof Error ? err.message : 'Gagal kirim'
-          }`
-        )
+        const msg = err instanceof Error ? err.message : 'Gagal kirim'
+        setErrorMsg(`Berhenti pada ${target.jenisIbadah} (${target.tanggal}): ${msg}`)
+        onNotify?.('error', `Gagal kirim ${target.jenisIbadah}: ${msg}`)
         break
       }
     }
 
     setBatchSending(null)
+    if (sentTotal > 0) {
+      onNotify?.('success', `${sentTotal} foto berhasil dikirim ke Google Docs!`)
+    }
   }
 
+  const progressPct = progress
+    ? Math.round((progress.done / progress.total) * 100)
+    : 0
+
   return (
-    <div className="flex flex-col gap-3.5 pb-4">
+    <div className="flex flex-col gap-4">
       <input
         ref={inputRef}
         type="file"
         accept="image/*"
         multiple
         onChange={(e) => void handleFilesChange(e)}
-        className="sr-only"
+        className="peer sr-only"
         id="gallery-photo-input"
       />
 
-      <motion.label
-        htmlFor="gallery-photo-input"
-        whileTap={{ scale: motionTokens.scale.press }}
-        transition={springs.snappy}
-        className="flex min-h-[156px] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-[var(--accent)]/45 bg-[var(--bg-surface)] p-5 text-center transition-colors hover:border-[var(--accent)]"
-      >
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-          <ImagePlus className="h-6 w-6" />
-        </div>
-        <div className="space-y-1">
-          <p className="text-sm font-semibold text-[var(--text-primary)]">
-            {progress
-              ? `Menganalisis ${progress.done} / ${progress.total} foto...`
-              : 'Import 1 atau Banyak Foto (50–100+)'}
-          </p>
-          <p className="text-xs text-[var(--text-muted)]">
-            Otomatis saring foto ganda &amp; lewati sholat yang sudah pernah
-            terkirim di Jadwal.
-          </p>
-        </div>
-
-        {progress && (
-          <div className="mt-1 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-[var(--bg-elevated)]">
-            <div
-              className="h-full bg-[var(--accent)] transition-all duration-200"
-              style={{
-                width: `${Math.round((progress.done / progress.total) * 100)}%`,
-              }}
-            />
+      {/* Upload + Options Row */}
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+        <motion.label
+          htmlFor="gallery-photo-input"
+          onDragOver={(e) => {
+            e.preventDefault()
+            setIsDragging(true)
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => void handleDrop(e)}
+          whileTap={{ scale: motionTokens.scale.subtlePress }}
+          transition={springs.snappy}
+          className={`surface-card flex min-h-[164px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[24px] border-2 border-dashed p-6 text-center transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
+            isDragging
+              ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+              : 'border-[var(--accent)]/40 hover:border-[var(--accent)]'
+          }`}
+        >
+          <ImagePlus className="h-8 w-8 text-[var(--accent)]" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-[var(--text-primary)]">
+              {progress
+                ? `Menganalisis ${progress.done} / ${progress.total} foto...`
+                : isDragging
+                  ? 'Lepaskan foto di sini'
+                  : 'Import 1 atau Banyak Foto (50–100+)'}
+            </p>
+            <p className="mx-auto max-w-sm text-xs text-[var(--text-muted)]">
+              Seret foto atau ketuk untuk memilih. AI membaca watermark gambar &amp;
+              menyaring otomatis berdasarkan isi Google Docs.
+            </p>
           </div>
-        )}
-      </motion.label>
 
-      {/* Options */}
-      <div className="grid grid-cols-1 gap-2">
-        <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-            <div>
-              <p className="text-xs font-semibold text-[var(--text-primary)]">
-                Analisis AI Gemini (Baca Watermark &amp; Validasi)
-              </p>
-              <p className="text-[10.5px] text-[var(--text-muted)]">
-                Membaca teks tanggal/jam di foto aplikasi lain
+          {progress && (
+            <div className="mt-1 w-full max-w-xs space-y-1">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
+                <motion.div
+                  className="h-full rounded-full bg-[var(--accent)]"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${progressPct}%` }}
+                  transition={springs.smooth}
+                />
+              </div>
+              <p className="font-mono-nums text-[10.5px] font-semibold text-[var(--accent)]">
+                {progressPct}% selesai
               </p>
             </div>
-          </div>
-          <input
-            type="checkbox"
-            checked={useAi}
-            onChange={(e) => setUseAi(e.target.checked)}
-            className="h-4 w-4 accent-[var(--accent)]"
-          />
-        </label>
+          )}
+        </motion.label>
 
-        <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5">
-          <div>
-            <p className="text-xs font-semibold text-[var(--text-primary)]">
-              Tempel Watermark GPS Map Camera
-            </p>
-            <p className="text-[10.5px] text-[var(--text-muted)]">
-              Matikan jika foto sudah punya watermark dari aplikasi lain
-            </p>
+        {/* Smart Switches */}
+        <div className="surface-card flex flex-col justify-center divide-y divide-[var(--border-subtle)] rounded-[24px] px-4">
+          <div className="flex min-h-[68px] items-center justify-between gap-3 py-3">
+            <div className="flex items-start gap-2.5">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+              <div>
+                <p id="switch-ai-label" className="text-xs font-bold text-[var(--text-primary)]">
+                  Analisis AI Gemini
+                </p>
+                <p id="switch-ai-desc" className="text-[11px] text-[var(--text-muted)]">
+                  Baca tanggal &amp; jam 24h langsung dari watermark gambar
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={useAi}
+              aria-labelledby="switch-ai-label"
+              aria-describedby="switch-ai-desc"
+              onClick={() => setUseAi((v) => !v)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                useAi ? 'bg-[var(--accent)]' : 'bg-[var(--bg-elevated)]'
+              }`}
+            >
+              <motion.span
+                layout
+                transition={springs.snappy}
+                className={`h-5 w-5 rounded-full bg-white shadow-sm ${
+                  useAi ? 'ml-auto' : 'mr-auto'
+                }`}
+              />
+            </button>
           </div>
-          <input
-            type="checkbox"
-            checked={applyWatermark}
-            onChange={(e) => setApplyWatermark(e.target.checked)}
-            className="h-4 w-4 accent-[var(--accent)]"
-          />
-        </label>
+
+          <div className="flex min-h-[68px] items-center justify-between gap-3 py-3">
+            <div className="pl-6">
+              <p id="switch-wm-label" className="text-xs font-bold text-[var(--text-primary)]">
+                Tempel Watermark GPS
+              </p>
+              <p id="switch-wm-desc" className="text-[11px] text-[var(--text-muted)]">
+                Matikan jika foto sudah punya watermark aplikasi lain
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={applyWatermark}
+              aria-labelledby="switch-wm-label"
+              aria-describedby="switch-wm-desc"
+              onClick={() => setApplyWatermark((v) => !v)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                applyWatermark ? 'bg-[var(--accent)]' : 'bg-[var(--bg-elevated)]'
+              }`}
+            >
+              <motion.span
+                layout
+                transition={springs.snappy}
+                className={`h-5 w-5 rounded-full bg-white shadow-sm ${
+                  applyWatermark ? 'ml-auto' : 'mr-auto'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
       </div>
 
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-red-800/50 bg-red-900/15 p-3 text-xs font-semibold text-red-600"
+          className="flex items-start gap-2.5 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] p-3.5 text-xs font-semibold text-[var(--danger)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* Batch Queue + Anti-Double Filter + Auto Batch Send */}
+      {/* Batch Queue & Controls */}
       {annotatedItems.length > 0 && (
-        <section className="space-y-2.5">
-          {eligibleItems.length > 0 && (
-            <motion.button
-              type="button"
-              disabled={Boolean(batchSending)}
-              onClick={() => void handleSendAllEligible()}
-              whileTap={{ scale: motionTokens.scale.press }}
-              transition={springs.snappy}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-xs font-bold text-[var(--accent-fg)] shadow-lg disabled:opacity-65"
-            >
-              {batchSending ? (
-                <>
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                  <span>
-                    Mengirim {batchSending.current}/{batchSending.total}:{' '}
-                    {batchSending.label}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  <span>
-                    Kirim Semua Otomatis ({eligibleItems.length} Foto Siap)
-                  </span>
-                </>
+        <section className="space-y-3.5">
+          {/* Primary Batch Action Toolbar */}
+          <div className="surface-card flex flex-col gap-3 rounded-[22px] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono-nums text-xs font-bold text-[var(--text-primary)]">
+                {eligibleItems.length} siap kirim
+              </span>
+              {skippedCount > 0 && (
+                <span className="font-mono-nums text-xs text-[var(--text-muted)]">
+                  · {skippedCount} sudah di Docs
+                </span>
               )}
-            </motion.button>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs font-semibold text-[var(--text-primary)]">
-              {eligibleItems.length} siap kirim
-              {skippedCount > 0 ? ` · ${skippedCount} dilewati` : ''}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {skippedCount > 0 && (
                 <button
                   type="button"
                   onClick={() => setOnlyPendingUnique((v) => !v)}
-                  className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors duration-150 ${
                     onlyPendingUnique
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                      ? 'border-[var(--accent-ring)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)]'
                   }`}
                 >
-                  <Filter className="h-3 w-3" />
+                  <Filter className="h-3.5 w-3.5" />
                   <span>
                     {onlyPendingUnique
-                      ? `Filter Aktif (${skippedCount} Skip)`
+                      ? `Filter Docs (${skippedCount} Skip)`
                       : 'Tampilkan Semua'}
                   </span>
                 </button>
@@ -416,111 +475,178 @@ export function GalleryPicker({
                 type="button"
                 aria-label="Hapus semua antrian"
                 onClick={() => onUpdateBatch([])}
-                className="flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-red-400"
+                className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] transition-colors duration-150 hover:border-[var(--danger-border)] hover:text-[var(--danger)]"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-4 w-4" />
               </button>
+
+              {eligibleItems.length > 0 && (
+                <motion.button
+                  type="button"
+                  disabled={Boolean(batchSending)}
+                  onClick={() => void handleSendAllEligible()}
+                  whileTap={{ scale: motionTokens.scale.press }}
+                  transition={springs.snappy}
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-xs font-bold text-[var(--accent-fg)] shadow-md disabled:opacity-65 sm:flex-initial"
+                >
+                  {batchSending ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      <span className="font-mono-nums">
+                        {batchSending.current}/{batchSending.total} · {batchSending.label}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4" />
+                      <span>Kirim Semua ({eligibleItems.length})</span>
+                    </>
+                  )}
+                </motion.button>
+              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-2.5">
-            {visibleItems.map((item) => {
-              const isSkipped = item.isDuplicate || item.alreadySubmitted
-              return (
-                <div
-                  key={item.id}
-                  className={`flex items-center gap-3 rounded-2xl border p-2.5 transition-colors ${
-                    isSkipped
-                      ? 'border-amber-400/35 bg-amber-400/5 opacity-80'
-                      : 'surface-card'
-                  }`}
-                >
-                  <img
-                    src={item.photo.dataUrl}
-                    alt={item.jenisIbadah}
-                    className="h-16 w-14 shrink-0 rounded-lg object-cover"
-                  />
+          {/* Editable Photo Cards Grid */}
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            <AnimatePresence mode="popLayout">
+              {visibleItems.map((item) => {
+                const isSkipped = item.isDuplicate || item.alreadySubmitted
+                return (
+                  <motion.div
+                    layout
+                    key={item.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={listItemExit}
+                    transition={springs.smooth}
+                    className={`surface-card flex items-start gap-3 rounded-2xl p-3 ${
+                      isSkipped ? 'opacity-80' : ''
+                    }`}
+                  >
+                    {/* Tappable Photo Thumbnail -> Lightbox */}
+                    <button
+                      type="button"
+                      aria-label="Perbesar foto untuk melihat watermark"
+                      onClick={() =>
+                        setLightboxItem({
+                          src: item.photo.dataUrl,
+                          caption: `${item.jenisIbadah} · ${item.tanggal} ${item.waktu}`,
+                        })
+                      }
+                      className="group relative h-20 w-16 shrink-0 overflow-hidden rounded-xl"
+                    >
+                      <img
+                        src={item.photo.dataUrl}
+                        alt={item.jenisIbadah}
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
+                      <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-md bg-black/60 text-white opacity-90">
+                        <Expand className="h-3 w-3" />
+                      </span>
+                    </button>
 
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <select
-                        aria-label="Jenis sholat"
-                        value={item.jenisIbadah}
-                        onChange={(e) =>
-                          handleUpdateItem(item.id, {
-                            jenisIbadah: e.target.value as PrayerType,
-                          })
-                        }
-                        className="rounded-md border border-[var(--border-subtle)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)] focus:outline-none"
-                      >
-                        {(['SUBUH', 'DZUHUR', 'ASHAR', 'MAGHRIB', 'ISYA'] as PrayerType[]).map(
-                          (p) => (
+                    {/* Inline Controls */}
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <select
+                          aria-label="Jenis sholat"
+                          value={
+                            WAJIB_SELECT_OPTIONS.includes(item.jenisIbadah)
+                              ? item.jenisIbadah
+                              : 'DZUHUR'
+                          }
+                          onChange={(e) =>
+                            handleUpdateItem(item.id, {
+                              jenisIbadah: e.target.value as PrayerType,
+                            })
+                          }
+                          className="h-[32px] rounded-lg border border-[var(--accent-ring)] bg-[var(--accent-soft)] px-2 py-0 text-[11px] font-bold leading-normal text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                        >
+                          {WAJIB_SELECT_OPTIONS.map((p) => (
                             <option key={p} value={p}>
                               {p}
                             </option>
-                          )
+                          ))}
+                        </select>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onSelectForSubmit(item)}
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-ring)]"
+                          >
+                            <Send className="h-3 w-3 text-[var(--accent)]" />
+                            <span>Detail</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-label="Hapus foto ini"
+                            onClick={() => handleRemoveItem(item.id)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] transition-colors hover:border-[var(--danger-border)] hover:text-[var(--danger)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="date"
+                          aria-label="Tanggal"
+                          value={item.tanggal}
+                          onChange={(e) =>
+                            handleUpdateItem(item.id, { tanggal: e.target.value })
+                          }
+                          className="font-mono-nums min-h-[34px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 text-[11px] font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        />
+                        <input
+                          type="time"
+                          aria-label="Waktu"
+                          value={item.waktu}
+                          onChange={(e) =>
+                            handleUpdateItem(item.id, { waktu: e.target.value })
+                          }
+                          className="font-mono-nums min-h-[34px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 text-[11px] font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {item.alreadySubmitted && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Sudah di Docs
+                          </span>
                         )}
-                      </select>
-                      <input
-                        type="date"
-                        aria-label="Tanggal"
-                        value={item.tanggal}
-                        onChange={(e) =>
-                          handleUpdateItem(item.id, { tanggal: e.target.value })
-                        }
-                        className="font-mono-nums rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] px-1.5 py-0.5 text-[10px] text-[var(--text-primary)] focus:outline-none"
-                      />
-                      <input
-                        type="time"
-                        aria-label="Waktu"
-                        value={item.waktu}
-                        onChange={(e) =>
-                          handleUpdateItem(item.id, { waktu: e.target.value })
-                        }
-                        className="font-mono-nums rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] px-1.5 py-0.5 text-[10px] text-[var(--text-primary)] focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Hapus foto ini"
-                        onClick={() => handleRemoveItem(item.id)}
-                        className="ml-auto flex h-6 w-6 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-red-400"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {item.alreadySubmitted && (
-                        <span className="inline-flex items-center gap-0.5 rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Sudah Terkirim
+                        {item.timeReadFailed && (
+                          <span className="rounded-md bg-[var(--danger-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--danger)]">
+                            Cek Waktu Manual
+                          </span>
+                        )}
+                        {item.isDuplicate && !item.alreadySubmitted && (
+                          <span className="rounded-md bg-[var(--warning-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--warning)]">
+                            Duplikat
+                          </span>
+                        )}
+                        <span className="truncate text-[10.5px] text-[var(--text-muted)]">
+                          {item.aiReason || item.detectionReason}
                         </span>
-                      )}
-                      {item.isDuplicate && !item.alreadySubmitted && (
-                        <span className="rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
-                          Duplikat (Skip)
-                        </span>
-                      )}
+                      </div>
                     </div>
-
-                    <p className="truncate text-[10.5px] text-[var(--text-muted)]">
-                      {item.aiReason || item.detectionReason}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectForSubmit(item)}
-                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)]"
-                  >
-                    <Send className="h-3 w-3 text-[var(--accent)]" />
-                    <span>Detail</span>
-                  </button>
-                </div>
-              )
-            })}
+                  </motion.div>
+                )
+              })}
+            </AnimatePresence>
           </div>
         </section>
       )}
+
+      <PhotoLightbox
+        src={lightboxItem?.src ?? null}
+        caption={lightboxItem?.caption}
+        onClose={() => setLightboxItem(null)}
+      />
     </div>
   )
 }

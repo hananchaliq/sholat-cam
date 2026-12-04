@@ -44,7 +44,7 @@ export const THEMES: ThemeOption[] = [
     id: 'warm-sand',
     label: 'Alabaster Crisp',
     subtitle: 'Putih bersih · Profesional terang',
-    swatch: '#059669',
+    swatch: '#047857',
     bgPreview: '#F5F7F6',
     surfacePreview: '#FFFFFF',
     themeColor: '#F5F7F6',
