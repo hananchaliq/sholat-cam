@@ -378,10 +378,8 @@ export function SubmissionSheet({
           )}
           <span>
             {autoSubmitting
-              ? 'Mengirim Otomatis di Cloud (~30 detik)...'
-              : hasCustomWorker
-                ? 'Kirim Otomatis (Worker Kustom)'
-                : 'Kirim Otomatis Sekarang (Cloud 24/7)'}
+              ? 'Mengirim ke Google Docs...'
+              : 'Kirim Otomatis ke Google Docs'}
           </span>
         </motion.button>
 
@@ -397,25 +395,6 @@ export function SubmissionSheet({
             {autoStatus.message}
           </div>
         )}
-
-        <motion.a
-          href={prefilledUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => {
-            if (activeBatchId) onMarkBatchSent(activeBatchId)
-          }}
-          whileTap={{ scale: motionTokens.scale.press }}
-          transition={springs.snappy}
-          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-bold text-[var(--text-primary)]"
-        >
-          <ExternalLink className="h-4 w-4" />
-          <span>
-            {isMapped
-              ? 'Buka Google Form (Terisi Otomatis)'
-              : 'Buka Google Form Sekolah'}
-          </span>
-        </motion.a>
 
         {activeBatchId && (
           <button
@@ -455,9 +434,9 @@ export function SubmissionSheet({
         </button>
 
         <p className="px-1 text-center text-[11px] leading-relaxed text-[var(--text-muted)]">
-          Google Form dengan fitur <em>Add File</em> mewajibkan login Google di
-          browser dan melarang upload file otomatis dari pihak ketiga — simpan
-          foto ≤ 1 MB lalu tap <strong>Add File</strong> di tab Google Form.
+          Foto dan data sholat akan langsung masuk ke tab{' '}
+          <strong>{jenisIbadah}</strong> di Google Docs jurnalmu, dan file
+          sementara di Drive otomatis dihapus setelah berhasil.
         </p>
       </div>
     </div>

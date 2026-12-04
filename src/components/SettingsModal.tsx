@@ -206,41 +206,17 @@ export function SettingsModal({
                 </div>
               </div>
 
-              {/* Auto-Submit Worker (Playwright) */}
+              {/* Google Docs Auto-Submit */}
               <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
                   <Bot className="h-4 w-4" />
-                  <span>1-Klik Kirim Otomatis (Worker)</span>
+                  <span>Kirim Otomatis ke Google Docs</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  Jalankan folder <code>worker/</code> gratis di PC/VPS untuk
-                  mengirim langsung ke Google Form di belakang layar tanpa buka
-                  halaman form.
+                  Masukkan ID Google Docs jurnal sholatmu. Foto dan data akan
+                  langsung masuk ke tab sholat yang sesuai tanpa perlu Google
+                  Form atau worker.
                 </p>
-                <input
-                  type="url"
-                  value={workerConfig.workerUrl}
-                  onChange={(e) =>
-                    onChangeWorkerConfig({
-                      ...workerConfig,
-                      workerUrl: e.target.value,
-                    })
-                  }
-                  placeholder="http://localhost:8787 atau URL tunnel"
-                  className="font-mono-nums min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-                />
-                <input
-                  type="password"
-                  value={workerConfig.workerSecret}
-                  onChange={(e) =>
-                    onChangeWorkerConfig({
-                      ...workerConfig,
-                      workerSecret: e.target.value,
-                    })
-                  }
-                  placeholder="Worker Secret (opsional)"
-                  className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-                />
                 <input
                   type="text"
                   value={workerConfig.googleDocsId || ''}
@@ -250,7 +226,7 @@ export function SettingsModal({
                       googleDocsId: e.target.value,
                     })
                   }
-                  placeholder="Google Docs ID (isi jika kirim ke Jurnal Docs)"
+                  placeholder="Google Docs ID (dari URL docs.google.com/document/d/...)"
                   className="font-mono-nums min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
