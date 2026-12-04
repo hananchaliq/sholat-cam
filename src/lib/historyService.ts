@@ -8,10 +8,11 @@ export interface PrayerHistoryEntry {
 
 export type PrayerHistoryMap = Record<string, Partial<Record<PrayerType, PrayerHistoryEntry>>>
 
-const LOCAL_HISTORY_KEY = 'sholatcam_history_v1'
+const LOCAL_HISTORY_KEY = 'sholatcam_history_v2'
 
 export function loadLocalHistory(): PrayerHistoryMap {
   try {
+    localStorage.removeItem('sholatcam_history_v1')
     const raw = localStorage.getItem(LOCAL_HISTORY_KEY)
     if (!raw) return {}
     return JSON.parse(raw) as PrayerHistoryMap

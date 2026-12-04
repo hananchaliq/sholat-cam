@@ -83,7 +83,11 @@ export default async function handler(
 
   const prompt = `Analisis foto ini untuk laporan ibadah siswa sekolah.
 Periksa apakah foto ini memiliki watermark teks (seperti GPS Map Camera: tanggal, jam, alamat) dan apakah visualnya sesuai dokumentasi sholat/ibadah (sajadah, masjid, mushola, sarung/mukena, Al-Quran, dll).
-PENTING: Format tanggal pada watermark Indonesia selalu DD/MM/YYYY (Hari/Bulan/Tahun), BUKAN MM/DD/YYYY. Contoh: "03/12/2026" atau "Kamis, 03/12/2026" berarti 3 Desember 2026 -> "2026-12-03".
+PENTING:
+1. Format tanggal pada watermark Indonesia selalu DD/MM/YYYY (Hari/Bulan/Tahun), BUKAN MM/DD/YYYY. Contoh: "03/12/2026" atau "Kamis, 03/12/2026" berarti 3 Desember 2026 -> "2026-12-03".
+2. Format jam HARUS 24 JAM ("HH:mm") yang PERSIS sesuai teks di gambar:
+   - Jika tertulis 24 jam (misal "18:57", "18.57", "14:34"), tulis PERSIS "18:57", "14:34" (JANGAN diubah jadi 06:57!).
+   - Jika tertulis AM/PM, konversi ke 24 jam dengan benar: "6:57 PM" -> "18:57", "4:16 AM" -> "04:16", "12:30 PM" -> "12:30", "12:15 AM" -> "00:15".
 Balas HANYA JSON valid tanpa markdown dengan struktur:
 {
   "isPrayerPhoto": boolean,
