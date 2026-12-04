@@ -121,7 +121,9 @@ export default async function handler(
     return
   }
 
-  const docId = (body.docId || process.env.GOOGLE_DOCS_ID || '').trim()
+  const rawDocId = (body.docId || process.env.GOOGLE_DOCS_ID || '').trim()
+  const docMatch = rawDocId.match(/\/document\/d\/([a-zA-Z0-9_-]+)/)
+  const docId = (docMatch ? docMatch[1] : rawDocId).trim()
   if (!docId || !body.photoBase64 || !body.jenisIbadah) {
     sendJson(res, 400, {
       error: 'docId, jenisIbadah, dan photoBase64 wajib diisi',

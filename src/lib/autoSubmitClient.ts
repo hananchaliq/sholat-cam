@@ -18,7 +18,9 @@ export interface AutoSubmitRequest {
 export async function submitPrayerAutomatically(
   req: AutoSubmitRequest
 ): Promise<void> {
-  const docsId = req.workerConfig.googleDocsId?.trim() || ''
+  const rawDocsId = req.workerConfig.googleDocsId?.trim() || ''
+  const docMatch = rawDocsId.match(/\/document\/d\/([a-zA-Z0-9_-]+)/)
+  const docsId = (docMatch ? docMatch[1] : rawDocsId).trim()
   if (!docsId) {
     throw new Error('Google Docs ID belum diisi. Buka Settings untuk mengisinya.')
   }
