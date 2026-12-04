@@ -31,7 +31,6 @@ import {
   type ThemeId,
 } from './lib/themes'
 import {
-  fetchCloudHistory,
   fetchDocsHistory,
   loadLocalHistory,
   mergeHistory,
@@ -106,16 +105,6 @@ export function App() {
         saveLocalHistory(docsHistory)
         setHistory(docsHistory)
       }
-      setSyncingCloud(false)
-      return
-    }
-    const cloud = await fetchCloudHistory()
-    if (cloud) {
-      setHistory((prev) => {
-        const merged = mergeHistory(prev, cloud)
-        saveLocalHistory(merged)
-        return merged
-      })
     }
     setSyncingCloud(false)
   }, [workerConfig.googleDocsId])

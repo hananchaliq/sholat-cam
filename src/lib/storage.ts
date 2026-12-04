@@ -48,17 +48,21 @@ export function saveFormMapping(mapping: FormEntryMapping): void {
   localStorage.setItem(MAPPING_KEY, JSON.stringify(mapping))
 }
 
+export const DEFAULT_DOCS_ID = '1X7qImiF13UCqWBapT9Hnxn621DkuJGMrRK_9hl1oaJQ'
+
 export const DEFAULT_WORKER: WorkerConfig = {
   workerUrl: '',
   workerSecret: '',
-  googleDocsId: '',
+  googleDocsId: DEFAULT_DOCS_ID,
 }
 
 export function loadWorkerConfig(): WorkerConfig {
   try {
     const raw = localStorage.getItem(WORKER_KEY)
     if (!raw) return DEFAULT_WORKER
-    return { ...DEFAULT_WORKER, ...JSON.parse(raw) }
+    const merged = { ...DEFAULT_WORKER, ...JSON.parse(raw) }
+    if (!merged.googleDocsId?.trim()) merged.googleDocsId = DEFAULT_DOCS_ID
+    return merged
   } catch {
     return DEFAULT_WORKER
   }
