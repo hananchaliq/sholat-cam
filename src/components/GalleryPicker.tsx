@@ -63,7 +63,7 @@ export function GalleryPicker({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [applyWatermark, setApplyWatermark] = useState(false)
   const [useAi, setUseAi] = useState(true)
-  const [onlyPendingUnique, setOnlyPendingUnique] = useState(true)
+  const [onlyPendingUnique, setOnlyPendingUnique] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(
     null
   )
