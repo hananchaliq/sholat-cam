@@ -193,6 +193,21 @@ export function GalleryPicker({
   const skippedCount = annotatedItems.filter(
     (item) => item.isDuplicate || item.alreadySubmitted
   ).length
+  const handleUpdateItem = (
+    id: string,
+    patch: Partial<Pick<BatchPhotoItem, 'jenisIbadah' | 'tanggal' | 'waktu'>>
+  ) => {
+    const updated = batchItems.map((it) =>
+      it.id === id ? { ...it, ...patch, timeReadFailed: false } : it
+    )
+    onUpdateBatch(markDuplicatePrayers(updated, docsHistory))
+  }
+
+  const handleRemoveItem = (id: string) => {
+    const remaining = batchItems.filter((it) => it.id !== id)
+    onUpdateBatch(markDuplicatePrayers(remaining, docsHistory))
+  }
+
   const eligibleItems = onlyPendingUnique
     ? annotatedItems.filter((item) => !item.isDuplicate && !item.alreadySubmitted)
     : annotatedItems.filter((item) => !item.sent)
@@ -426,14 +441,54 @@ export function GalleryPicker({
                     className="h-16 w-14 shrink-0 rounded-lg object-cover"
                   />
 
-                  <div className="min-w-0 flex-1 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
-                        {item.jenisIbadah}
-                      </span>
-                      <span className="font-mono-nums text-[11px] text-[var(--text-primary)]">
-                        {item.tanggal} · {item.waktu}
-                      </span>
+                      <select
+                        aria-label="Jenis sholat"
+                        value={item.jenisIbadah}
+                        onChange={(e) =>
+                          handleUpdateItem(item.id, {
+                            jenisIbadah: e.target.value as PrayerType,
+                          })
+                        }
+                        className="rounded-md border border-[var(--border-subtle)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)] focus:outline-none"
+                      >
+                        {(['SUBUH', 'DZUHUR', 'ASHAR', 'MAGHRIB', 'ISYA'] as PrayerType[]).map(
+                          (p) => (
+                            <option key={p} value={p}>
+                              {p}
+                            </option>
+                          )
+                        )}
+                      </select>
+                      <input
+                        type="date"
+                        aria-label="Tanggal"
+                        value={item.tanggal}
+                        onChange={(e) =>
+                          handleUpdateItem(item.id, { tanggal: e.target.value })
+                        }
+                        className="font-mono-nums rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] px-1.5 py-0.5 text-[10px] text-[var(--text-primary)] focus:outline-none"
+                      />
+                      <input
+                        type="time"
+                        aria-label="Waktu"
+                        value={item.waktu}
+                        onChange={(e) =>
+                          handleUpdateItem(item.id, { waktu: e.target.value })
+                        }
+                        className="font-mono-nums rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] px-1.5 py-0.5 text-[10px] text-[var(--text-primary)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Hapus foto ini"
+                        onClick={() => handleRemoveItem(item.id)}
+                        className="ml-auto flex h-6 w-6 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-red-400"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {item.alreadySubmitted && (
                         <span className="inline-flex items-center gap-0.5 rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
                           <CheckCircle2 className="h-3 w-3" />
