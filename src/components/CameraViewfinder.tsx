@@ -653,16 +653,16 @@ export function CameraViewfinder({
           </div>
         )}
 
-        {/* Shutter & Controls Dock */}
-        <div className="surface-card flex items-center justify-between rounded-[24px] px-4 py-3.5">
+        {/* Shutter & Controls Dock (Authentic iOS Double-Ring Shutter) */}
+        <div className="ios-group flex items-center justify-between px-5 py-4">
           <motion.button
             type="button"
             whileTap={{ scale: motionTokens.scale.press }}
             transition={springs.snappy}
             onClick={onSwitchToGallery}
-            className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-ring)]"
+            className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[var(--bg-fill)] px-4 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-fill-active)]"
           >
-            <ImageIcon className="h-4 w-4 text-[var(--accent)]" />
+            <ImageIcon aria-hidden="true" className="h-4 w-4 text-[var(--accent)]" />
             <span>Galeri</span>
           </motion.button>
 
@@ -673,14 +673,15 @@ export function CameraViewfinder({
             onClick={() => void handleCapture()}
             whileTap={{ scale: 0.92 }}
             transition={springs.snappy}
-            className="relative flex h-[68px] w-[68px] items-center justify-center rounded-full border-[3px] border-[var(--accent)]/40 bg-[var(--accent)] text-[var(--accent-fg)] shadow-lg transition-opacity disabled:opacity-40"
+            className="group relative flex h-[72px] w-[72px] cursor-pointer items-center justify-center rounded-full border-[3.5px] border-[var(--accent)] p-[4px] shadow-lg transition-opacity disabled:opacity-40"
           >
-            <span className="pointer-events-none absolute inset-1 rounded-full border border-white/25" />
-            {isCapturing ? (
-              <RefreshCw className="h-6 w-6 animate-spin" />
-            ) : (
-              <Camera className="h-6 w-6" />
-            )}
+            <span className="flex h-full w-full items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] transition-transform duration-150 group-active:scale-90">
+              {isCapturing ? (
+                <RefreshCw className="h-6 w-6 animate-spin" />
+              ) : (
+                <Camera className="h-6 w-6" />
+              )}
+            </span>
           </motion.button>
 
           <div className="w-[88px] text-right">
@@ -691,7 +692,7 @@ export function CameraViewfinder({
               })}
             </span>
             <p className="text-[10.5px] font-semibold text-[var(--accent)]">
-              Siap Jepret
+              Auto ≤ 1 MB
             </p>
           </div>
         </div>

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
+  Camera,
   Cloud,
   Download,
   ExternalLink,
@@ -57,20 +58,20 @@ interface BeforeInstallPromptEvent extends Event {
 
 const MODE_META: Record<AppMode, { title: string; subtitle: string }> = {
   schedule: {
-    title: 'Jadwal & Jurnal Harian',
-    subtitle: 'Pantau 5 sholat wajib tersinkron langsung dengan tab Google Docs.',
+    title: 'Jadwal Sholat',
+    subtitle: 'Sinkron otomatis dengan 8 tab Google Docs jurnal ibadah.',
   },
   camera: {
-    title: 'Kamera GPS Watermark',
-    subtitle: 'Ambil dokumentasi sholat lengkap dengan koordinat, peta, dan jam akurat.',
+    title: 'Kamera GPS',
+    subtitle: 'Foto sholat dengan watermark peta, alamat, dan jam akurat.',
   },
   gallery: {
-    title: 'Import & Edit Massal',
-    subtitle: 'Analisis watermark otomatis via AI Gemini, edit inline, dan kirim sekaligus.',
+    title: 'Galeri Import',
+    subtitle: 'Analisis watermark AI Gemini, urut tanggal lama ke baru, dan kirim massal.',
   },
   submit: {
-    title: 'Tinjau & Kirim ke Docs',
-    subtitle: 'Periksa foto, waktu 24 jam, dan catatan sebelum masuk ke jurnal.',
+    title: 'Kirim ke Docs',
+    subtitle: 'Tinjau foto, jam 24 jam, dan catatan sebelum masuk ke tabel jurnal.',
   },
 }
 
@@ -97,6 +98,7 @@ export function App() {
   const [syncingCloud, setSyncingCloud] = useState(false)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const toastTimerRef = useRef<number | null>(null)
+  const syncSeqRef = useRef(0)
 
   const [batchItems, setBatchItems] = useState<BatchPhotoItem[]>([])
   const [activeBatchId, setActiveBatchId] = useState<string | null>(null)
@@ -104,16 +106,20 @@ export function App() {
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null)
   const [hasExifDate, setHasExifDate] = useState<boolean | null>(null)
 
-  const initialDate = new Date()
-  const initialDetection = detectPrayerType(initialDate)
+  const [initialStamp] = useState(() => {
+    const d = new Date()
+    return { date: d, detected: detectPrayerType(d) }
+  })
 
-  const [tanggal, setTanggal] = useState(() => formatDateInput(initialDate))
-  const [waktu, setWaktu] = useState(() => formatTimeInput(initialDate))
+  const [tanggal, setTanggal] = useState(() => formatDateInput(initialStamp.date))
+  const [waktu, setWaktu] = useState(() => formatTimeInput(initialStamp.date))
   const [jenisIbadah, setJenisIbadah] = useState<PrayerType>(
-    initialDetection.prayer === "SHALAT JUM'AT" ? 'DZUHUR' : initialDetection.prayer
+    initialStamp.detected.prayer === "SHALAT JUM'AT"
+      ? 'DZUHUR'
+      : initialStamp.detected.prayer
   )
   const [detectionReason, setDetectionReason] = useState(
-    initialDetection.reason
+    initialStamp.detected.reason
   )
 
   const [installPrompt, setInstallPrompt] =
@@ -132,8 +138,6 @@ export function App() {
     applyThemeToDocument(theme)
   }, [theme])
 
-  const syncSeqRef = useRef(0)
-
   const refreshCloudHistory = useCallback(
     async (notifyUser = false) => {
       const seq = ++syncSeqRef.current
@@ -147,7 +151,9 @@ export function App() {
         if (syncSeqRef.current !== seq) return
         if (docsHistory) {
           setHistory(docsHistory)
-          if (notifyUser) showToast('success', 'Riwayat berhasil disinkronkan dari Google Docs')
+          if (notifyUser) {
+            showToast('success', 'Riwayat berhasil disinkronkan dari Google Docs')
+          }
         } else if (notifyUser) {
           showToast('error', 'Gagal mengambil data dari Google Docs')
         }
@@ -162,7 +168,7 @@ export function App() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void refreshCloudHistory(false)
-    }, 450)
+    }, 350)
     return () => window.clearTimeout(timer)
   }, [refreshCloudHistory])
 
@@ -200,7 +206,6 @@ export function App() {
       return next
     })
 
-    // Re-sync from Google Docs (single source of truth) shortly after a change
     window.setTimeout(() => void refreshCloudHistory(false), 2500)
   }
 
@@ -208,7 +213,7 @@ export function App() {
     setTheme(next)
     saveTheme(next)
     const found = THEMES.find((t) => t.id === next)
-    if (found) showToast('info', `Tema: ${found.label}`)
+    if (found) showToast('info', `Tema aktif: ${found.label}`)
   }
 
   const handleCycleTheme = () => {
@@ -289,6 +294,13 @@ export function App() {
     setInstallPrompt(null)
   }
 
+  const totalDocsRecords = useMemo(() => {
+    return Object.values(history).reduce(
+      (sum, day) => sum + Object.keys(day ?? {}).length,
+      0
+    )
+  }, [history])
+
   const activeBatchItem = batchItems.find((b) => b.id === activeBatchId)
   const activeThemeMeta = THEMES.find((t) => t.id === theme) ?? THEMES[0]
   const cleanDocsId = extractDocsId(workerConfig.googleDocsId)
@@ -319,206 +331,286 @@ export function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={springs.smooth}
-              className="min-h-dvh bg-[var(--bg-app)] text-[var(--text-primary)]"
+              className="flex min-h-dvh w-full bg-[var(--bg-app)] text-[var(--text-primary)]"
             >
-              {/* Mobile Sticky Glass Top Header (< lg) */}
-              <header className="safe-top surface-glass sticky top-0 z-30 border-x-0 border-t-0 px-4 pb-2.5 lg:hidden">
-                <div className="mx-auto flex max-w-md items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
+              {/* Desktop Full-Height macOS / iPadOS Split-View Sidebar (lg+) */}
+              <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col justify-between border-r border-[var(--separator)] bg-[var(--bg-sidebar)] p-4 backdrop-blur-2xl lg:flex">
+                <div className="space-y-6">
+                  {/* Brand Header */}
+                  <div className="flex items-center gap-3 px-1.5 pt-1">
                     <SholatCamLogo
-                      size={36}
+                      size={40}
                       animate={false}
                       className="shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <h1 className="text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+                        <span className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
                           SholatCam
-                        </h1>
+                        </span>
                         <span
                           title={
                             syncingCloud
                               ? 'Menyinkronkan Google Docs'
-                              : 'Terhubung ke Google Docs'
+                              : 'Google Docs Terhubung'
                           }
-                          className={`h-1.5 w-1.5 rounded-full ${
+                          className={`h-2 w-2 rounded-full ${
                             syncingCloud
                               ? 'animate-pulse bg-amber-400'
                               : 'bg-[var(--accent)]'
                           }`}
                         />
                       </div>
-                      <p className="truncate text-[11px] text-[var(--text-muted)]">
-                        {profile.namaSiswa
-                          ? `${profile.namaSiswa}${profile.kelas ? ` · ${profile.kelas}` : ''}`
-                          : 'sholat.naan.my.id'}
+                      <p className="font-mono-nums truncate text-[11px] text-[var(--text-muted)]">
+                        sholat.naan.my.id
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    {installPrompt && (
-                      <button
-                        type="button"
-                        onClick={() => void handleInstallClick()}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[var(--accent-ring)] bg-[var(--accent-soft)] px-2.5 text-[11px] font-bold text-[var(--accent)]"
+                  {/* Primary Navigation */}
+                  <div className="space-y-1.5">
+                    <p className="px-3 text-[11px] font-semibold text-[var(--text-muted)]">
+                      Menu Utama
+                    </p>
+                    <ModeTabs
+                      variant="desktop"
+                      mode={mode}
+                      onChange={setMode}
+                      hasPhoto={Boolean(photo)}
+                      batchCount={batchItems.length}
+                    />
+                  </div>
+
+                  {/* Live Google Docs Sync Status Card */}
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Cloud
+                          aria-hidden="true"
+                          className="h-4 w-4 text-[var(--accent)]"
+                        />
+                        <span className="text-xs font-semibold text-[var(--text-primary)]">
+                          Google Docs
+                        </span>
+                      </div>
+                      <span className="font-mono-nums rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--accent)]">
+                        {totalDocsRecords} entri
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-snug text-[var(--text-muted)]">
+                      Terhubung langsung ke 8 tab jurnal sholat &amp; sunnah.
+                    </p>
+                    {docsUrl && (
+                      <a
+                        href={docsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-3 flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--bg-fill)] px-3 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
                       >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>Install</span>
-                      </button>
+                        <span>Buka Dokumen</span>
+                        <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                      </a>
                     )}
+                  </div>
+                </div>
+
+                {/* Bottom Utility Bar */}
+                <div className="space-y-2.5 border-t border-[var(--separator)] pt-4">
+                  <div className="grid grid-cols-2 gap-1.5">
                     <motion.button
                       type="button"
-                      aria-label="Ganti tema tampilan"
-                      title={`Tema: ${activeThemeMeta.label}`}
                       whileTap={{ scale: motionTokens.scale.press }}
                       transition={springs.snappy}
                       onClick={handleCycleTheme}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                      className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--bg-fill)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-fill-active)]"
                     >
-                      <Palette className="h-[18px] w-[18px]" />
+                      <Palette
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 text-[var(--accent)]"
+                      />
+                      <span>Tema</span>
                     </motion.button>
+
                     <motion.button
                       type="button"
-                      aria-label="Buka pengaturan"
                       whileTap={{ scale: motionTokens.scale.press }}
                       transition={springs.snappy}
                       onClick={() => setSettingsOpen(true)}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                      className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--bg-fill)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-fill-active)]"
                     >
-                      <Settings className="h-[18px] w-[18px]" />
+                      <Settings
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 text-[var(--text-secondary)]"
+                      />
+                      <span>Setelan</span>
                     </motion.button>
                   </div>
+
+                  {installPrompt && (
+                    <button
+                      type="button"
+                      onClick={() => void handleInstallClick()}
+                      className="flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-ring)] bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)]"
+                    >
+                      <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                      <span>Install Aplikasi</span>
+                    </button>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                        {profile.namaSiswa || 'Hanan Chaliq'}
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--text-muted)]">
+                        {profile.kelas || 'XII PPLG 1'} — {activeThemeMeta.label}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </header>
+              </aside>
 
-              {/* Adaptive Two-Column Desktop Shell + Centered Mobile Workspace */}
-              <div className="mx-auto flex w-full max-w-6xl gap-6 px-4 pb-28 pt-4 lg:px-8 lg:pb-10 lg:pt-6">
-                {/* Desktop Persistent Studio Sidebar (lg+) */}
-                <aside className="hidden w-[252px] shrink-0 lg:block">
-                  <div className="surface-card sticky top-6 flex flex-col justify-between gap-6 rounded-[28px] p-4">
-                    <div className="space-y-5">
-                      {/* Brand Identity */}
-                      <div className="flex items-center gap-3 px-1 pt-0.5">
-                        <SholatCamLogo
-                          size={42}
-                          animate={false}
-                          className="shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <h1 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                            Sholat<span className="text-[var(--accent)]">Cam</span>
-                          </h1>
-                          <p className="font-mono-nums truncate text-[10.5px] text-[var(--text-muted)]">
-                            sholat.naan.my.id
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Navigation Rail */}
-                      <ModeTabs
-                        variant="desktop"
-                        mode={mode}
-                        onChange={setMode}
-                        hasPhoto={Boolean(photo)}
-                        batchCount={batchItems.length}
+              {/* Right Content Column (Mobile Full Screen + Desktop Detail Canvas) */}
+              <div className="flex min-w-0 flex-1 flex-col">
+                {/* Mobile iOS Top Glass Navigation Bar (< lg) */}
+                <header className="safe-top ios-liquid-glass sticky top-0 z-30 border-x-0 border-t-0 px-4 pb-2.5 lg:hidden">
+                  <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <SholatCamLogo
+                        size={34}
+                        animate={false}
+                        className="shrink-0"
                       />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[15px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                            SholatCam
+                          </span>
+                          <span
+                            title={
+                              syncingCloud
+                                ? 'Menyinkronkan Google Docs'
+                                : 'Terhubung ke Google Docs'
+                            }
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              syncingCloud
+                                ? 'animate-pulse bg-amber-400'
+                                : 'bg-[var(--accent)]'
+                            }`}
+                          />
+                        </div>
+                        <p className="truncate text-[11px] text-[var(--text-muted)]">
+                          {profile.namaSiswa
+                            ? `${profile.namaSiswa}${profile.kelas ? ` — ${profile.kelas}` : ''}`
+                            : 'sholat.naan.my.id'}
+                        </p>
+                      </div>
                     </div>
 
-                    {/* Sidebar Footer: Docs Link + Theme + Settings */}
-                    <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
-                      {docsUrl && (
-                        <a
-                          href={docsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex min-h-[40px] items-center justify-between gap-2 rounded-xl border border-[var(--accent-ring)] bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-fg)]"
-                        >
-                          <span className="inline-flex items-center gap-1.5">
-                            <Cloud className="h-3.5 w-3.5" />
-                            <span>Jurnal Google Docs</span>
-                          </span>
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                        </a>
-                      )}
-
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: motionTokens.scale.press }}
-                          transition={springs.snappy}
-                          onClick={handleCycleTheme}
-                          className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-ring)]"
-                        >
-                          <Palette className="h-3.5 w-3.5 text-[var(--accent)]" />
-                          <span className="truncate">Tema</span>
-                        </motion.button>
-
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: motionTokens.scale.press }}
-                          transition={springs.snappy}
-                          onClick={() => setSettingsOpen(true)}
-                          className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-ring)]"
-                        >
-                          <Settings className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                          <span>Setelan</span>
-                        </motion.button>
-                      </div>
-
+                    <div className="flex items-center gap-1.5">
                       {installPrompt && (
                         <button
                           type="button"
                           onClick={() => void handleInstallClick()}
-                          className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)]"
+                          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-full bg-[var(--accent-soft)] px-3 text-[11px] font-bold text-[var(--accent)]"
                         >
-                          <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
-                          <span>Install Aplikasi</span>
+                          <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                          <span>Install</span>
                         </button>
                       )}
-
-                      {profile.namaSiswa && (
-                        <div className="rounded-xl bg-[var(--bg-app)] px-3 py-2">
-                          <p className="truncate text-xs font-bold text-[var(--text-primary)]">
-                            {profile.namaSiswa}
-                          </p>
-                          <p className="truncate text-[10.5px] text-[var(--text-muted)]">
-                            {profile.kelas || 'Siswa'} · {activeThemeMeta.label}
-                          </p>
-                        </div>
-                      )}
+                      <motion.button
+                        type="button"
+                        aria-label="Ganti tema tampilan"
+                        title={`Tema: ${activeThemeMeta.label}`}
+                        whileTap={{ scale: motionTokens.scale.press }}
+                        transition={springs.snappy}
+                        onClick={handleCycleTheme}
+                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-fill-active)] hover:text-[var(--text-primary)]"
+                      >
+                        <Palette aria-hidden="true" className="h-[18px] w-[18px]" />
+                      </motion.button>
+                      <motion.button
+                        type="button"
+                        aria-label="Buka pengaturan"
+                        whileTap={{ scale: motionTokens.scale.press }}
+                        transition={springs.snappy}
+                        onClick={() => setSettingsOpen(true)}
+                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-fill-active)] hover:text-[var(--text-primary)]"
+                      >
+                        <Settings aria-hidden="true" className="h-[18px] w-[18px]" />
+                      </motion.button>
                     </div>
                   </div>
-                </aside>
+                </header>
 
-                {/* Main Active Workspace */}
-                <main className="mx-auto w-full max-w-md flex-1 lg:max-w-none">
-                  {/* Desktop Contextual Workspace Header */}
-                  <div className="mb-5 hidden items-end justify-between gap-4 lg:flex">
-                    <div>
-                      <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
-                        {MODE_META[mode].title}
-                      </h2>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {MODE_META[mode].subtitle}
-                      </p>
-                    </div>
+                {/* Desktop macOS Translucent Top Toolbar (lg+) */}
+                <header className="sticky top-0 z-20 hidden h-[64px] items-center justify-between gap-4 border-b border-[var(--separator)] bg-[var(--bg-sidebar)] px-8 backdrop-blur-2xl lg:flex">
+                  <div className="min-w-0">
+                    <h1 className="text-[17px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                      {MODE_META[mode].title}
+                    </h1>
+                    <p className="truncate text-xs text-[var(--text-muted)]">
+                      {MODE_META[mode].subtitle}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
                     <motion.button
                       type="button"
                       whileTap={{ scale: motionTokens.scale.press }}
                       transition={springs.snappy}
                       disabled={syncingCloud}
                       onClick={() => void refreshCloudHistory(true)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-ring)] disabled:opacity-60"
+                      className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-ring)] disabled:opacity-60"
                     >
                       <RefreshCw
+                        aria-hidden="true"
                         className={`h-3.5 w-3.5 text-[var(--accent)] ${
                           syncingCloud ? 'animate-spin' : ''
                         }`}
                       />
-                      <span>{syncingCloud ? 'Menyinkron...' : 'Sync Docs'}</span>
+                      <span>{syncingCloud ? 'Menyinkron...' : 'Sinkron Docs'}</span>
                     </motion.button>
+
+                    {mode !== 'camera' && (
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: motionTokens.scale.press }}
+                        transition={springs.snappy}
+                        onClick={() => setMode('camera')}
+                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-bold text-[var(--accent-fg)] shadow-xs"
+                      >
+                        <Camera aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span>Ambil Foto</span>
+                      </motion.button>
+                    )}
                   </div>
+                </header>
+
+                {/* Active Workspace Container */}
+                <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-28 pt-4 lg:max-w-4xl lg:px-8 lg:pb-12 lg:pt-7">
+                  {/* iOS Large Navigation Title on Mobile (hidden on Camera for full immersion) */}
+                  {mode !== 'camera' && (
+                    <div className="mb-4 flex items-end justify-between gap-3 px-0.5 lg:hidden">
+                      <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-[var(--text-primary)]">
+                        {MODE_META[mode].title}
+                      </h1>
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: motionTokens.scale.press }}
+                        transition={springs.snappy}
+                        disabled={syncingCloud}
+                        onClick={() => void refreshCloudHistory(true)}
+                        className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3 text-[11.5px] font-semibold text-[var(--accent)] shadow-xs ring-1 ring-[var(--border-subtle)] disabled:opacity-60"
+                      >
+                        <RefreshCw
+                          aria-hidden="true"
+                          className={`h-3 w-3 ${syncingCloud ? 'animate-spin' : ''}`}
+                        />
+                        <span>{syncingCloud ? 'Sinkron...' : 'Sinkron'}</span>
+                      </motion.button>
+                    </div>
+                  )}
 
                   <AnimatePresence mode="wait">
                     {mode === 'schedule' && (
@@ -621,7 +713,7 @@ export function App() {
                 </main>
               </div>
 
-              {/* Mobile Floating Bottom Glass Navigation Dock (< lg) */}
+              {/* Mobile Floating iOS 26 Liquid Glass Capsule Dock (< lg) */}
               <ModeTabs
                 variant="mobile"
                 mode={mode}

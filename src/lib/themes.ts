@@ -15,49 +15,45 @@ export interface ThemeOption {
   isDark: boolean
 }
 
-/**
- * Four intentional themes built strictly around SholatCam's 3-color identity:
- * Emerald green accent, crisp white/ivory contrast, and refined dark charcoal.
- */
 export const THEMES: ThemeOption[] = [
   {
     id: 'emerald-dark',
-    label: 'Obsidian Emerald',
-    subtitle: 'Gelap elegan · Kontras tinggi',
+    label: 'Obsidian Dark',
+    subtitle: 'Gelap elegan khas iOS',
     swatch: '#10B981',
-    bgPreview: '#080C0A',
-    surfacePreview: '#111916',
-    themeColor: '#080C0A',
+    bgPreview: '#070A09',
+    surfacePreview: '#121816',
+    themeColor: '#070A09',
     isDark: true,
   },
   {
     id: 'midnight-amoled',
-    label: 'Pure AMOLED',
-    subtitle: 'Hitam pekat · Hemat baterai OLED',
+    label: 'Pure OLED',
+    subtitle: 'Hitam pekat hemat baterai',
     swatch: '#34D399',
-    bgPreview: '#020403',
-    surfacePreview: '#0B100E',
-    themeColor: '#020403',
+    bgPreview: '#000000',
+    surfacePreview: '#0C110F',
+    themeColor: '#000000',
     isDark: true,
   },
   {
     id: 'warm-sand',
-    label: 'Alabaster Crisp',
-    subtitle: 'Putih bersih · Profesional terang',
+    label: 'Alabaster Light',
+    subtitle: 'Putih bersih profesional',
     swatch: '#047857',
-    bgPreview: '#F5F7F6',
+    bgPreview: '#F2F4F3',
     surfacePreview: '#FFFFFF',
-    themeColor: '#F5F7F6',
+    themeColor: '#F2F4F3',
     isDark: false,
   },
   {
     id: 'sage-light',
-    label: 'Mist Emerald',
-    subtitle: 'Hijau lembut · Nyaman di siang hari',
+    label: 'Mist Sage',
+    subtitle: 'Hijau lembut siang hari',
     swatch: '#047857',
-    bgPreview: '#EBF2EE',
+    bgPreview: '#E8F0EC',
     surfacePreview: '#FFFFFF',
-    themeColor: '#EBF2EE',
+    themeColor: '#E8F0EC',
     isDark: false,
   },
 ]
@@ -78,7 +74,7 @@ export function saveTheme(theme: ThemeId): void {
   try {
     localStorage.setItem(THEME_KEY, theme)
   } catch {
-    // ignore storage quota errors
+    // ignore storage errors
   }
 }
 

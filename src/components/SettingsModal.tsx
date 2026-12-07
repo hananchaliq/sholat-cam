@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   Check,
@@ -8,7 +9,6 @@ import {
   Palette,
   Smartphone,
   User,
-  X,
 } from 'lucide-react'
 import {
   JENIS_KELAMIN_OPTIONS,
@@ -63,6 +63,8 @@ export function SettingsModal({
     return () => window.removeEventListener('keydown', handleKey)
   }, [open, onClose])
 
+  if (typeof document === 'undefined') return null
+
   const cleanDocsId = extractDocsId(workerConfig.googleDocsId || '')
   const docsUrl = cleanDocsId
     ? `https://docs.google.com/document/d/${cleanDocsId}/edit`
@@ -75,11 +77,11 @@ export function SettingsModal({
       setCopiedBot(true)
       window.setTimeout(() => setCopiedBot(false), 2000)
     } catch {
-      // ignore clipboard denial silently
+      // ignore clipboard denial
     }
   }
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -88,7 +90,7 @@ export function SettingsModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={onClose}
         >
           <motion.div
@@ -96,38 +98,40 @@ export function SettingsModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="settings-title"
-            initial={{ opacity: 0, y: 28, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 18, scale: 0.98 }}
+            initial={{ opacity: 0, y: 36 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
             transition={springs.sheet}
             onClick={(e) => e.stopPropagation()}
-            className="surface-card max-h-[86dvh] w-full max-w-lg overflow-y-auto rounded-[28px] p-5 text-[var(--text-primary)] shadow-2xl sm:p-6"
+            className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] shadow-2xl sm:rounded-[28px]"
           >
-            <div className="mb-5 flex items-center justify-between gap-3">
-              <div>
-                <h2 id="settings-title" className="text-base font-bold tracking-tight">
-                  Pengaturan SholatCam
+            {/* iOS Sheet Grabber & Navigation Bar */}
+            <div className="shrink-0 border-b border-[var(--separator)] bg-[var(--bg-surface)] px-5 pb-3.5 pt-2.5">
+              <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-[var(--border-strong)] sm:hidden" />
+              <div className="relative flex items-center justify-center">
+                <h2
+                  id="settings-title"
+                  className="text-[16px] font-bold tracking-[-0.02em]"
+                >
+                  Pengaturan
                 </h2>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Tema tampilan, koneksi Google Docs, &amp; profil siswa
-                </p>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="absolute right-0 min-h-[36px] cursor-pointer rounded-full px-2.5 text-[14px] font-bold text-[var(--accent)] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
+                  Selesai
+                </button>
               </div>
-              <button
-                type="button"
-                aria-label="Tutup pengaturan"
-                onClick={onClose}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
-              >
-                <X className="h-5 w-5" />
-              </button>
             </div>
 
-            <div className="space-y-6">
-              {/* 1. Theme Switcher (3-Color Harmony Preview Cards) */}
-              <section className="space-y-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-                  <Palette className="h-4 w-4 text-[var(--accent)]" />
-                  <span>Tema Tampilan (3 Warna Utama)</span>
+            {/* Scrollable iOS Inset Grouped Content */}
+            <div className="flex-1 space-y-6 overflow-y-auto p-5">
+              {/* 1. Theme Switcher */}
+              <section className="space-y-2">
+                <div className="flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--text-muted)]">
+                  <Palette aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>Tema Tampilan</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   {THEMES.map((t) => {
@@ -139,25 +143,24 @@ export function SettingsModal({
                         whileTap={{ scale: motionTokens.scale.subtlePress }}
                         transition={springs.snappy}
                         onClick={() => onChangeTheme(t.id)}
-                        className={`relative flex flex-col gap-2 rounded-2xl border p-3 text-left transition-colors duration-150 ${
+                        className={`flex cursor-pointer flex-col gap-2 rounded-2xl border p-3.5 text-left transition-colors duration-150 ${
                           active
-                            ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                            : 'border-[var(--border-subtle)] bg-[var(--bg-app)] hover:border-[var(--border-strong)]'
+                            ? 'border-[var(--accent)] bg-[var(--bg-surface)] ring-1 ring-[var(--accent)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          {/* Mini 3-color preview swatch */}
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center">
                             <span
-                              className="h-4 w-4 rounded-full ring-1 ring-[var(--border-strong)] shadow-xs"
+                              className="h-4 w-4 rounded-full ring-1 ring-[var(--border-strong)]"
                               style={{ backgroundColor: t.bgPreview }}
                             />
                             <span
-                              className="-ml-1.5 h-4 w-4 rounded-full ring-1 ring-[var(--border-strong)] shadow-xs"
+                              className="-ml-1.5 h-4 w-4 rounded-full ring-1 ring-[var(--border-strong)]"
                               style={{ backgroundColor: t.surfacePreview }}
                             />
                             <span
-                              className="-ml-1.5 h-4 w-4 rounded-full ring-1 ring-[var(--border-strong)] shadow-xs"
+                              className="-ml-1.5 h-4 w-4 rounded-full ring-1 ring-[var(--border-strong)]"
                               style={{ backgroundColor: t.swatch }}
                             />
                           </div>
@@ -168,10 +171,10 @@ export function SettingsModal({
                           )}
                         </div>
                         <div>
-                          <div className="text-xs font-bold text-[var(--text-primary)]">
+                          <div className="text-[13px] font-bold text-[var(--text-primary)]">
                             {t.label}
                           </div>
-                          <div className="text-[10px] leading-tight text-[var(--text-muted)]">
+                          <div className="text-[11px] leading-tight text-[var(--text-muted)]">
                             {t.subtitle}
                           </div>
                         </div>
@@ -181,177 +184,192 @@ export function SettingsModal({
                 </div>
               </section>
 
-              {/* 2. Google Docs Integration */}
-              <section className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
-                    <FileText className="h-4 w-4 text-[var(--accent)]" />
-                    <span>Integrasi Google Docs Jurnal</span>
+              {/* 2. Google Docs Integration (iOS Inset Grouped) */}
+              <section className="space-y-2">
+                <div className="flex items-center justify-between px-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                    <FileText aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <span>Integrasi Google Docs</span>
                   </div>
                   {docsUrl && (
                     <a
                       href={docsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
                     >
                       <span>Buka Docs</span>
-                      <ExternalLink className="h-3 w-3" />
+                      <ExternalLink aria-hidden="true" className="h-3 w-3" />
                     </a>
                   )}
                 </div>
 
-                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  Tempel ID atau link lengkap Google Docs jurnalmu. Semua foto &amp;
-                  riwayat sholat wajib otomatis tersinkron langsung ke tab Docs.
-                </p>
-
-                <input
-                  type="text"
-                  aria-label="Google Docs ID atau URL"
-                  value={workerConfig.googleDocsId || ''}
-                  onChange={(e) =>
-                    onChangeWorkerConfig({
-                      ...workerConfig,
-                      googleDocsId: e.target.value,
-                    })
-                  }
-                  placeholder="ID atau URL docs.google.com/document/d/..."
-                  className="font-mono-nums min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-                />
-
-                {cleanDocsId && (
-                  <p className="font-mono-nums truncate text-[10.5px] text-[var(--accent)]">
-                    ID Aktif: {cleanDocsId}
-                  </p>
-                )}
-
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold text-[var(--text-muted)]">
-                      Email Bot (Share sebagai Editor)
-                    </p>
-                    <p className="font-mono-nums truncate text-[10.5px] text-[var(--text-primary)]">
-                      {SERVICE_ACCOUNT_EMAIL}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyBotEmail()}
-                    className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)]"
-                  >
-                    {copiedBot ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-[var(--accent)]" />
-                        <span>Tersalin</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                        <span>Salin</span>
-                      </>
+                <div className="ios-group space-y-3 p-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="settings-docs-id"
+                      className="block text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      ID atau Link Google Docs Jurnal
+                    </label>
+                    <input
+                      id="settings-docs-id"
+                      type="text"
+                      value={workerConfig.googleDocsId || ''}
+                      onChange={(e) =>
+                        onChangeWorkerConfig({
+                          ...workerConfig,
+                          googleDocsId: e.target.value,
+                        })
+                      }
+                      placeholder="https://docs.google.com/document/d/..."
+                      className="font-mono-nums min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                    {cleanDocsId && (
+                      <p className="font-mono-nums truncate text-[11px] font-medium text-[var(--accent)]">
+                        ID Aktif: {cleanDocsId}
+                      </p>
                     )}
-                  </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--separator)] pt-3">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-[var(--text-muted)]">
+                        Email Bot (Share sebagai Editor)
+                      </p>
+                      <p className="font-mono-nums truncate text-[11px] text-[var(--text-primary)]">
+                        {SERVICE_ACCOUNT_EMAIL}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyBotEmail()}
+                      className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[var(--bg-fill)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-fill-active)]"
+                    >
+                      {copiedBot ? (
+                        <>
+                          <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                          <span>Tersalin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy aria-hidden="true" className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                          <span>Salin</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </section>
 
-              {/* 3. Student Profile & Watermark Note */}
-              <section className="space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-                  <User className="h-4 w-4 text-[var(--accent)]" />
+              {/* 3. Student Profile & Watermark (iOS Inset Grouped) */}
+              <section className="space-y-2">
+                <div className="flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--text-muted)]">
+                  <User aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
                   <span>Profil &amp; Watermark Kamera</span>
                 </div>
 
-                <input
-                  type="text"
-                  aria-label="Nama Lengkap Siswa"
-                  value={profile.namaSiswa}
-                  onChange={(e) =>
-                    onChangeProfile({ ...profile, namaSiswa: e.target.value })
-                  }
-                  placeholder="Nama Lengkap Siswa"
-                  className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-                />
-
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    aria-label="Kelas"
-                    value={profile.kelas}
-                    onChange={(e) =>
-                      onChangeProfile({
-                        ...profile,
-                        kelas: e.target.value as StudentProfile['kelas'],
-                      })
-                    }
-                    className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-                  >
-                    <option value="">Pilih Kelas</option>
-                    {KELAS_OPTIONS.map((k) => (
-                      <option key={k} value={k}>
-                        {k}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    aria-label="Jenis Kelamin"
-                    value={profile.jenisKelamin}
-                    onChange={(e) =>
-                      onChangeProfile({
-                        ...profile,
-                        jenisKelamin: e.target.value as StudentProfile['jenisKelamin'],
-                      })
-                    }
-                    className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-                  >
-                    <option value="">Jenis Kelamin</option>
-                    {JENIS_KELAMIN_OPTIONS.map((jk) => (
-                      <option key={jk} value={jk}>
-                        {jk}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="settings-watermark-note"
-                    className="text-[11px] font-semibold text-[var(--text-muted)]"
-                  >
-                    Teks Note Watermark Kamera
-                  </label>
+                <div className="ios-group space-y-3 p-4">
                   <input
-                    id="settings-watermark-note"
                     type="text"
-                    value={profile.customNote}
+                    aria-label="Nama Lengkap Siswa"
+                    value={profile.namaSiswa}
                     onChange={(e) =>
-                      onChangeProfile({ ...profile, customNote: e.target.value })
+                      onChangeProfile({ ...profile, namaSiswa: e.target.value })
                     }
-                    placeholder="Captured by GPS Map Hanan"
+                    placeholder="Nama Lengkap Siswa"
                     className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
                   />
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      aria-label="Kelas"
+                      value={profile.kelas}
+                      onChange={(e) =>
+                        onChangeProfile({
+                          ...profile,
+                          kelas: e.target.value as StudentProfile['kelas'],
+                        })
+                      }
+                      className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    >
+                      <option value="">Pilih Kelas</option>
+                      {KELAS_OPTIONS.map((k) => (
+                        <option key={k} value={k}>
+                          {k}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      aria-label="Jenis Kelamin"
+                      value={profile.jenisKelamin}
+                      onChange={(e) =>
+                        onChangeProfile({
+                          ...profile,
+                          jenisKelamin: e.target
+                            .value as StudentProfile['jenisKelamin'],
+                        })
+                      }
+                      className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    >
+                      <option value="">Jenis Kelamin</option>
+                      {JENIS_KELAMIN_OPTIONS.map((jk) => (
+                        <option key={jk} value={jk}>
+                          {jk}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5 border-t border-[var(--separator)] pt-3">
+                    <label
+                      htmlFor="settings-watermark-note"
+                      className="block text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      Teks Note Watermark Kamera
+                    </label>
+                    <input
+                      id="settings-watermark-note"
+                      type="text"
+                      value={profile.customNote}
+                      onChange={(e) =>
+                        onChangeProfile({
+                          ...profile,
+                          customNote: e.target.value,
+                        })
+                      }
+                      placeholder="Captured by GPS Map Hanan"
+                      className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </div>
                 </div>
               </section>
 
               {/* 4. iPhone PWA Install Guide */}
-              <section className="space-y-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-4">
-                <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
-                  <Smartphone className="h-4 w-4 text-[var(--accent)]" />
-                  <span>Install sebagai Aplikasi (iPhone PWA)</span>
+              <section className="space-y-2 pb-2">
+                <div className="flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--text-muted)]">
+                  <Smartphone aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>Pasang di Layar Utama iPhone</span>
                 </div>
-                <ol className="list-inside list-decimal space-y-1 text-[11px] text-[var(--text-muted)]">
-                  <li>Buka <strong>sholat.naan.my.id</strong> di Safari iPhone.</li>
-                  <li>Ketuk ikon Share (kotak dengan panah ke atas).</li>
-                  <li>
-                    Pilih <strong>Add to Home Screen</strong> agar notifikasi &amp;
-                    layar penuh aktif.
-                  </li>
-                </ol>
+                <div className="ios-group p-4">
+                  <ol className="list-inside list-decimal space-y-1.5 text-xs text-[var(--text-secondary)]">
+                    <li>
+                      Buka <strong>sholat.naan.my.id</strong> di Safari iPhone.
+                    </li>
+                    <li>Ketuk ikon Share di bagian bawah layar.</li>
+                    <li>
+                      Pilih <strong>Add to Home Screen</strong> untuk layar penuh &amp;
+                      notifikasi adzan.
+                    </li>
+                  </ol>
+                </div>
               </section>
             </div>
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }

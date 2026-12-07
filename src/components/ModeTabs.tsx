@@ -18,10 +18,10 @@ const TABS: Array<{
   hint: string
   icon: typeof Camera
 }> = [
-  { id: 'schedule', label: 'Jadwal', hint: '5 Waktu & Sync Docs', icon: CalendarCheck2 },
+  { id: 'schedule', label: 'Jadwal', hint: '8 Tab & Countdown', icon: CalendarCheck2 },
   { id: 'camera', label: 'Kamera', hint: 'GPS Map Watermark', icon: Camera },
-  { id: 'gallery', label: 'Galeri', hint: 'Import & Edit Massal', icon: Images },
-  { id: 'submit', label: 'Kirim', hint: 'Review & Upload Docs', icon: Send },
+  { id: 'gallery', label: 'Galeri', hint: 'Import & AI Urut', icon: Images },
+  { id: 'submit', label: 'Kirim', hint: 'Upload ke Docs', icon: Send },
 ]
 
 export function ModeTabs({
@@ -33,7 +33,7 @@ export function ModeTabs({
 }: ModeTabsProps) {
   if (variant === 'desktop') {
     return (
-      <nav aria-label="Navigasi utama" className="flex flex-col gap-1.5">
+      <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
         {TABS.map((tab) => {
           const Icon = tab.icon
           const active = mode === tab.id
@@ -47,32 +47,35 @@ export function ModeTabs({
               transition={springs.snappy}
               onClick={() => onChange(tab.id)}
               aria-current={active ? 'page' : undefined}
-              className={`group relative flex min-h-[52px] w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+              className={`group relative flex min-h-[46px] w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 active
                   ? 'text-[var(--accent-fg)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]/70 hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-fill)] hover:text-[var(--text-primary)]'
               }`}
             >
               {active && (
                 <motion.span
-                  layoutId="desktop-nav-pill"
+                  layoutId="macos-sidebar-pill"
                   transition={springs.snappy}
-                  className="absolute inset-0 rounded-2xl bg-[var(--accent)] shadow-sm"
+                  className="absolute inset-0 rounded-xl bg-[var(--accent)] shadow-xs"
                 />
               )}
 
               <Icon
-                className={`relative z-10 h-[18px] w-[18px] shrink-0 transition-transform duration-150 ${
-                  active ? 'scale-105' : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
+                aria-hidden="true"
+                className={`relative z-10 h-[18px] w-[18px] shrink-0 ${
+                  active
+                    ? 'text-[var(--accent-fg)]'
+                    : 'text-[var(--accent)]'
                 }`}
               />
 
               <div className="relative z-10 min-w-0 flex-1">
-                <div className="text-[13px] font-bold leading-tight">
+                <div className="text-[13.5px] font-semibold leading-tight tracking-[-0.01em]">
                   {tab.label}
                 </div>
                 <div
-                  className={`truncate text-[10.5px] leading-tight ${
+                  className={`truncate text-[11px] leading-tight ${
                     active ? 'text-[var(--accent-fg)]/95' : 'text-[var(--text-muted)]'
                   }`}
                 >
@@ -82,7 +85,7 @@ export function ModeTabs({
 
               {tab.id === 'gallery' && batchCount > 0 && (
                 <span
-                  className={`font-mono-nums relative z-10 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  className={`font-mono-nums relative z-10 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
                     active
                       ? 'bg-black/20 text-[var(--accent-fg)]'
                       : 'bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -110,9 +113,10 @@ export function ModeTabs({
 
   return (
     <div className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pt-2 lg:hidden">
+      {/* iOS 26 Floating Liquid Glass Capsule Tab Bar */}
       <nav
         aria-label="Navigasi utama"
-        className="surface-glass pointer-events-auto mx-auto grid max-w-md grid-cols-4 gap-1 rounded-[22px] p-1.5"
+        className="ios-liquid-glass pointer-events-auto mx-auto grid max-w-[380px] grid-cols-4 gap-1 rounded-full p-1.5"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon
@@ -127,25 +131,25 @@ export function ModeTabs({
               transition={springs.snappy}
               onClick={() => onChange(tab.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-[16px] px-1.5 py-1.5 text-[10.5px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+              className={`relative flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1.5 text-[10.5px] font-semibold tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 active
                   ? 'text-[var(--accent-fg)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {active && (
                 <motion.span
-                  layoutId="mobile-nav-pill"
+                  layoutId="ios-tab-lens"
                   transition={springs.snappy}
-                  className="absolute inset-0 rounded-[16px] bg-[var(--accent)]"
+                  className="absolute inset-0 rounded-full bg-[var(--accent)] shadow-sm"
                 />
               )}
 
               <div className="relative z-10 flex items-center justify-center">
-                <Icon className="h-[18px] w-[18px] shrink-0" />
+                <Icon aria-hidden="true" className="h-[19px] w-[19px] shrink-0" />
                 {tab.id === 'gallery' && batchCount > 0 && (
                   <span
-                    className={`font-mono-nums absolute -right-3 -top-1.5 rounded-full px-1 py-[1px] text-[9px] font-bold leading-none ${
+                    className={`font-mono-nums absolute -right-3.5 -top-1.5 rounded-full px-1.5 py-[1px] text-[9px] font-bold leading-none ${
                       active
                         ? 'bg-black/25 text-[var(--accent-fg)]'
                         : 'bg-[var(--accent)] text-[var(--accent-fg)]'

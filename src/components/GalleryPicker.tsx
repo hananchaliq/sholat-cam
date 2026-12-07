@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   AlertCircle,
@@ -80,10 +80,8 @@ export function GalleryPicker({
   const [useAi, setUseAi] = useState(true)
   const [onlyPendingUnique, setOnlyPendingUnique] = useState(true)
   const [docsHistory, setDocsHistory] = useState<PrayerHistoryMap>(history)
-
-  useEffect(() => {
-    setDocsHistory(history)
-  }, [history])
+  const effectiveDocsHistory =
+    Object.keys(docsHistory).length > 0 ? docsHistory : history
   const [isDragging, setIsDragging] = useState(false)
   const [lightboxItem, setLightboxItem] = useState<{
     src: string
@@ -228,7 +226,7 @@ export function GalleryPicker({
     await processFilesList(files)
   }
 
-  const annotatedItems = markDuplicatePrayers(batchItems, docsHistory)
+  const annotatedItems = markDuplicatePrayers(batchItems, effectiveDocsHistory)
   const skippedCount = annotatedItems.filter(
     (item) => item.isDuplicate || item.alreadySubmitted
   ).length
@@ -240,12 +238,12 @@ export function GalleryPicker({
     const updated = batchItems.map((it) =>
       it.id === id ? { ...it, ...patch, timeReadFailed: false } : it
     )
-    onUpdateBatch(markDuplicatePrayers(updated, docsHistory))
+    onUpdateBatch(markDuplicatePrayers(updated, effectiveDocsHistory))
   }
 
   const handleRemoveItem = (id: string) => {
     const remaining = batchItems.filter((it) => it.id !== id)
-    onUpdateBatch(markDuplicatePrayers(remaining, docsHistory))
+    onUpdateBatch(markDuplicatePrayers(remaining, effectiveDocsHistory))
   }
 
   const eligibleItems = onlyPendingUnique
@@ -454,16 +452,19 @@ export function GalleryPicker({
       {annotatedItems.length > 0 && (
         <section className="space-y-3.5">
           {/* Primary Batch Action Toolbar */}
-          <div className="surface-card flex flex-col gap-3 rounded-[22px] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="ios-group flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono-nums text-xs font-bold text-[var(--text-primary)]">
                 {eligibleItems.length} siap kirim
               </span>
               {skippedCount > 0 && (
                 <span className="font-mono-nums text-xs text-[var(--text-muted)]">
-                  · {skippedCount} sudah di Docs
+                  ({skippedCount} sudah di Docs)
                 </span>
               )}
+              <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--accent)]">
+                Urut Lama ke Baru
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
