@@ -88,12 +88,21 @@ PENTING:
 2. Format jam HARUS 24 JAM ("HH:mm") yang PERSIS sesuai teks di gambar:
    - Jika tertulis 24 jam (misal "18:57", "18.57", "14:34"), tulis PERSIS "18:57", "14:34" (JANGAN diubah jadi 06:57!).
    - Jika tertulis AM/PM, konversi ke 24 jam dengan benar: "6:57 PM" -> "18:57", "4:16 AM" -> "04:16", "12:30 PM" -> "12:30", "12:15 AM" -> "00:15".
+3. Tentukan "jenisIbadah" sesuai tab Google Docs berikut:
+   - "SUBUH" (sekitar 03:45–05:45)
+   - "DZUHUR" (sekitar 11:15–14:30, termasuk Shalat Jum'at -> selalu tulis "DZUHUR")
+   - "ASHAR" (sekitar 14:31–17:30)
+   - "MAGHRIB" (sekitar 17:31–18:55)
+   - "ISYA" (sekitar 18:56–23:59)
+   - "DHUHA" (sholat pagi sekitar 06:00–11:10)
+   - "NGAJI BERSAMA" (jika terlihat sedang membaca Al-Quran / tadarus / mengaji)
+   - "TAHAJUD" (sholat malam sekitar 00:30–03:44)
 Balas HANYA JSON valid tanpa markdown dengan struktur:
 {
   "isPrayerPhoto": boolean,
   "detectedDate": "YYYY-MM-DD" atau null jika tidak ada teks tanggal di gambar,
   "detectedTime": "HH:mm" (format 24 jam) atau null jika tidak ada teks jam di gambar,
-  "jenisIbadah": salah satu dari ["SUBUH","DZUHUR","ASHAR","MAGHRIB","ISYA"] (gunakan "DZUHUR" untuk Shalat Jum'at; gunakan null jika bukan sholat wajib 5 waktu seperti Dhuha/Tahajud),
+  "jenisIbadah": salah satu dari ["SUBUH","DZUHUR","ASHAR","MAGHRIB","ISYA","DHUHA","NGAJI BERSAMA","TAHAJUD"] atau null,
   "locationText": string singkat lokasi dari watermark atau null,
   "reason": string singkat bahasa Indonesia (maksimal 12 kata)
 }`

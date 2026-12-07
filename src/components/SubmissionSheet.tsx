@@ -57,11 +57,21 @@ interface SubmissionSheetProps {
   onNotify?: (type: 'success' | 'error' | 'info', text: string) => void
 }
 
-const WAJIB_TABS: PrayerType[] = ['SUBUH', 'DZUHUR', 'ASHAR', 'MAGHRIB', 'ISYA']
+const DOCS_TAB_ITEMS: Array<{ value: PrayerType; label: string; tabName: string }> = [
+  { value: 'SUBUH', label: 'Subuh', tabName: 'SUBUH' },
+  { value: 'DZUHUR', label: 'Dhuhur/Jum', tabName: 'DHUHUR&JUMAT' },
+  { value: 'ASHAR', label: 'Ashar', tabName: 'ASHAR' },
+  { value: 'MAGHRIB', label: 'Magrib', tabName: 'MAGRIB' },
+  { value: 'ISYA', label: 'Isya', tabName: 'ISYA' },
+  { value: 'DHUHA', label: 'Dhuha', tabName: 'DHUHA' },
+  { value: 'NGAJI BERSAMA', label: 'Mengaji', tabName: 'MENGAJI' },
+  { value: 'TAHAJUD', label: 'Tahajjud', tabName: 'TAHAJJUD' },
+]
 const CATATAN_PRESETS = [
   'Berjamaah di Masjid',
   'Berjamaah di Mushola',
   'Munfarid di Rumah',
+  'Tadarus Al-Quran',
 ] as const
 
 export function SubmissionSheet({
@@ -141,6 +151,8 @@ export function SubmissionSheet({
   const sizeKb = Math.round(photo.sizeBytes / 1024)
   const normalizedPrayer: PrayerType =
     jenisIbadah === "SHALAT JUM'AT" ? 'DZUHUR' : jenisIbadah
+  const activeTabMeta =
+    DOCS_TAB_ITEMS.find((t) => t.value === normalizedPrayer) ?? DOCS_TAB_ITEMS[1]
   const alreadyRecorded =
     isPrayerRecorded(history, tanggal, normalizedPrayer) ||
     isPrayerRecorded(history, tanggal, jenisIbadah)
@@ -287,15 +299,15 @@ export function SubmissionSheet({
             </span>
           </div>
 
-          <div className="grid grid-cols-5 gap-1.5 rounded-2xl bg-[var(--bg-app)] p-1">
-            {WAJIB_TABS.map((option) => {
-              const selected = normalizedPrayer === option
+          <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-[var(--bg-app)] p-1">
+            {DOCS_TAB_ITEMS.map((option) => {
+              const selected = normalizedPrayer === option.value
               return (
                 <button
-                  key={option}
+                  key={option.value}
                   type="button"
-                  onClick={() => onChangeJenisIbadah(option)}
-                  className={`relative flex min-h-[40px] items-center justify-center rounded-xl px-1 text-[11px] font-bold transition-colors ${
+                  onClick={() => onChangeJenisIbadah(option.value)}
+                  className={`relative flex min-h-[40px] items-center justify-center rounded-xl px-1.5 text-[11px] font-bold transition-colors ${
                     selected
                       ? 'text-[var(--accent-fg)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -308,7 +320,7 @@ export function SubmissionSheet({
                       className="absolute inset-0 rounded-xl bg-[var(--accent)]"
                     />
                   )}
-                  <span className="relative z-10 truncate">{option}</span>
+                  <span className="relative z-10 truncate">{option.label}</span>
                 </button>
               )
             })}
@@ -460,8 +472,8 @@ export function SubmissionSheet({
             )}
             <span>
               {autoSubmitting
-                ? `Mengirim ke tab ${normalizedPrayer}...`
-                : `Kirim ke Google Docs (${normalizedPrayer})`}
+                ? `Mengirim ke tab ${activeTabMeta.tabName}...`
+                : `Kirim ke Google Docs (${activeTabMeta.tabName})`}
             </span>
           </motion.button>
 
@@ -516,9 +528,9 @@ export function SubmissionSheet({
           </div>
 
           <p className="pt-0.5 text-center text-[11px] leading-relaxed text-[var(--text-muted)]">
-            Foto langsung disisipkan ke tab <strong>{normalizedPrayer}</strong> di
-            Google Docs, lalu file sementara di cloud langsung dihapus otomatis
-            tanpa meninggalkan duplikat di Drive.
+            Foto langsung disisipkan ke tab <strong>{activeTabMeta.tabName}</strong> di
+            Google Docs (urut tanggal lama → baru), lalu file sementara di cloud
+            otomatis dihapus tanpa duplikat di Drive.
           </p>
         </section>
       </div>

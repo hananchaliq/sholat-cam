@@ -4,9 +4,44 @@ import { put, del } from '@vercel/blob'
 
 const MAX_BODY_BYTES = 2_500_000
 
+// Exact column widths summing to 510 pt (matches 612 pt page - 51 pt left - 51 pt right):
+// No (34) | Tanggal (88) | Waktu (56) | Foto (182) | Catatan (150)
+const TABLE_COL_WIDTHS_PT = [34, 88, 56, 182, 150] as const
+
 interface ServiceAccountKey {
   client_email: string
   private_key: string
+}
+
+interface DocParagraphElement {
+  textRun?: { content?: string }
+}
+
+interface DocTableCell {
+  content?: Array<{
+    startIndex?: number
+    endIndex?: number
+    paragraph?: {
+      elements?: DocParagraphElement[]
+    }
+  }>
+}
+
+interface DocTableRow {
+  tableCells?: DocTableCell[]
+}
+
+interface DocTableElement {
+  startIndex?: number
+  table?: {
+    tableRows?: DocTableRow[]
+  }
+}
+
+interface DocTab {
+  tabProperties?: { tabId?: string; title?: string }
+  documentTab?: { body?: { content?: Array<Record<string, unknown>> } }
+  childTabs?: DocTab[]
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown) {
@@ -49,8 +84,7 @@ async function getGoogleAccessToken(sa: ServiceAccountKey): Promise<string> {
   const claim = base64Url(
     JSON.stringify({
       iss: sa.client_email,
-      scope:
-        'https://www.googleapis.com/auth/documents https://www.googleapis.com/auth/drive.file',
+      scope: 'https://www.googleapis.com/auth/documents',
       aud: 'https://oauth2.googleapis.com/token',
       iat: now,
       exp: now + 3600,
@@ -72,18 +106,157 @@ async function getGoogleAccessToken(sa: ServiceAccountKey): Promise<string> {
   })
   if (!res.ok) {
     const txt = await res.text()
-    throw new Error(`Gagal autentikasi Service Account (${res.status}): ${txt.slice(0, 120)}`)
+    throw new Error(
+      `Gagal autentikasi Service Account (${res.status}): ${txt.slice(0, 120)}`
+    )
   }
   const data = (await res.json()) as { access_token: string }
   return data.access_token
 }
 
-function normalizeTabName(prayer: string): string[] {
+function normalizeTabCandidates(prayer: string): string[] {
   const upper = prayer.toUpperCase().trim()
-  if (upper === 'MAGHRIB') return ['MAGRIB', 'MAGHRIB']
-  if (upper === "SHALAT JUM'AT") return ['DHUHUR', 'DZUHUR', "SHALAT JUM'AT", 'JUMAT']
-  if (upper === 'DZUHUR') return ['DHUHUR', 'DZUHUR']
+  if (upper === 'SUBUH') return ['SUBUH']
+  if (
+    upper === 'DZUHUR' ||
+    upper === 'DHUHUR' ||
+    upper === "SHALAT JUM'AT" ||
+    upper === 'JUMAT' ||
+    upper === 'DHUHUR&JUMAT'
+  ) {
+    return ['DHUHUR&JUMAT', 'DHUHUR', 'DZUHUR', 'JUMAT']
+  }
+  if (upper === 'ASHAR' || upper === 'ASAR') return ['ASHAR', 'ASAR']
+  if (upper === 'MAGHRIB' || upper === 'MAGRIB') return ['MAGRIB', 'MAGHRIB']
+  if (upper === 'ISYA' || upper === 'ISHA') return ['ISYA', 'ISHA']
+  if (upper === 'DHUHA' || upper === 'DUHA') return ['DHUHA', 'DUHA']
+  if (upper === 'NGAJI BERSAMA' || upper === 'MENGAJI' || upper === 'NGAJI') {
+    return ['MENGAJI', 'NGAJI BERSAMA', 'NGAJI']
+  }
+  if (upper === 'TAHAJUD' || upper === 'TAHAJJUD') {
+    return ['TAHAJJUD', 'TAHAJUD']
+  }
   return [upper]
+}
+
+function collectTabs(tabs?: DocTab[]): DocTab[] {
+  const out: DocTab[] = []
+  for (const t of tabs ?? []) {
+    out.push(t)
+    if (t.childTabs?.length) out.push(...collectTabs(t.childTabs))
+  }
+  return out
+}
+
+function extractCellText(cell?: DocTableCell): string {
+  return (cell?.content ?? [])
+    .flatMap((c) => c.paragraph?.elements ?? [])
+    .map((e) => e.textRun?.content ?? '')
+    .join('')
+    .trim()
+}
+
+function normalizeDateKey(raw: string): string {
+  const t = raw.trim()
+  const ymd = t.match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})/)
+  if (ymd) return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`
+  const dmy = t.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/)
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
+  return t
+}
+
+function normalizeTimeKey(raw: string): string {
+  const m = raw.trim().match(/(\d{1,2})[:.](\d{2})/)
+  if (!m) return '00:00'
+  return `${m[1].padStart(2, '0')}:${m[2]}`
+}
+
+function buildTableLayoutRequests(
+  tabId: string,
+  tableStartIndex: number,
+  rowCount: number
+): Array<Record<string, unknown>> {
+  const reqs: Array<Record<string, unknown>> = TABLE_COL_WIDTHS_PT.map(
+    (widthPt, colIdx) => ({
+      updateTableColumnProperties: {
+        tableStartLocation: { tabId, index: tableStartIndex },
+        columnIndices: [colIdx],
+        tableColumnProperties: {
+          widthType: 'FIXED_WIDTH',
+          width: { magnitude: widthPt, unit: 'PT' },
+        },
+        fields: 'width,widthType',
+      },
+    })
+  )
+
+  reqs.push({
+    updateTableCellStyle: {
+      tableRange: {
+        tableCellLocation: {
+          tableStartLocation: { tabId, index: tableStartIndex },
+          rowIndex: 0,
+          columnIndex: 0,
+        },
+        rowSpan: rowCount,
+        columnSpan: TABLE_COL_WIDTHS_PT.length,
+      },
+      tableCellStyle: {
+        contentAlignment: 'MIDDLE',
+        paddingTop: { magnitude: 4, unit: 'PT' },
+        paddingBottom: { magnitude: 4, unit: 'PT' },
+        paddingLeft: { magnitude: 5, unit: 'PT' },
+        paddingRight: { magnitude: 5, unit: 'PT' },
+      },
+      fields:
+        'contentAlignment,paddingTop,paddingBottom,paddingLeft,paddingRight',
+    },
+  })
+
+  return reqs
+}
+
+async function fetchDocumentTabs(
+  docId: string,
+  token: string
+): Promise<DocTab[]> {
+  const docRes = await fetch(
+    `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}?includeTabsContent=true`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  )
+  if (!docRes.ok) {
+    const txt = await docRes.text()
+    throw new Error(
+      `Gagal membaca Google Docs (${docRes.status}): ${txt.slice(0, 120)}`
+    )
+  }
+  const docData = (await docRes.json()) as { tabs?: DocTab[] }
+  return collectTabs(docData.tabs)
+}
+
+async function batchUpdateDoc(
+  docId: string,
+  token: string,
+  requests: Array<Record<string, unknown>>
+): Promise<void> {
+  if (requests.length === 0) return
+  const res = await fetch(
+    `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}:batchUpdate`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ requests }),
+    }
+  )
+  if (!res.ok) {
+    const txt = await res.text()
+    throw new Error(
+      `Gagal menulis ke Google Docs (${res.status}): ${txt.slice(0, 160)}`
+    )
+  }
 }
 
 export default async function handler(
@@ -143,7 +316,10 @@ export default async function handler(
       ''
     )
     const imgBuffer = Buffer.from(cleanBase64, 'base64')
-    const safeName = (body.fileName || `sholat_${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_')
+    const safeName = (body.fileName || `sholat_${Date.now()}.jpg`).replace(
+      /[^a-zA-Z0-9._-]/g,
+      '_'
+    )
     const blob = await put(`sholat-temp/${Date.now()}-${safeName}`, imgBuffer, {
       access: 'public',
       contentType: 'image/jpeg',
@@ -151,29 +327,13 @@ export default async function handler(
     tempBlobUrl = blob.url
     const imageUri = blob.url
 
-    // 2. Fetch Google Docs with tabs
-    const docRes = await fetch(
-      `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}?includeTabsContent=true`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    )
-    if (!docRes.ok) {
-      const txt = await docRes.text()
-      throw new Error(
-        `Gagal membaca Google Docs (${docRes.status}). Pastikan Docs sudah di-Share ke ${sa.client_email}: ${txt.slice(0, 100)}`
-      )
-    }
-
-    const docData = (await docRes.json()) as {
-      tabs?: Array<{
-        tabProperties?: { tabId?: string; title?: string }
-        documentTab?: { body?: { content?: Array<Record<string, unknown>> } }
-      }>
-    }
-
-    const candidates = normalizeTabName(body.jenisIbadah)
-    const matchedTab = (docData.tabs ?? []).find((t) => {
+    // 2. Fetch Google Docs tabs & locate matching prayer tab
+    let allTabs = await fetchDocumentTabs(docId, token)
+    const candidates = normalizeTabCandidates(body.jenisIbadah)
+    let matchedTab = allTabs.find((t) => {
       const title = (t.tabProperties?.title || '').toUpperCase().trim()
-      return candidates.some((c) => title.includes(c))
+      if (!title || title === 'TAB 1' || title.includes('TEMPLATE')) return false
+      return candidates.some((c) => title === c || title.includes(c))
     })
 
     if (!matchedTab?.tabProperties?.tabId) {
@@ -183,156 +343,226 @@ export default async function handler(
     }
 
     const tabId = matchedTab.tabProperties.tabId
-    const content = matchedTab.documentTab?.body?.content ?? []
-    const tableElement = content.find((el) => Boolean(el.table)) as
-      | {
-          startIndex?: number
-          table?: {
-            tableRows?: Array<{
-              tableCells?: Array<{
-                content?: Array<{
-                  startIndex?: number
-                  paragraph?: {
-                    elements?: Array<{ textRun?: { content?: string } }>
-                  }
-                }>
-              }>
-            }>
-          }
-        }
-      | undefined
+    let tableElement = (matchedTab.documentTab?.body?.content ?? []).find((el) =>
+      Boolean(el.table)
+    ) as DocTableElement | undefined
 
     if (!tableElement?.table?.tableRows) {
-      throw new Error(`Tabel pencatatan tidak ditemukan di tab ${matchedTab.tabProperties.title}`)
+      throw new Error(
+        `Tabel pencatatan tidak ditemukan di tab ${matchedTab.tabProperties.title}`
+      )
     }
 
-    // Find first empty row (skipping header row 0) where Tanggal (col 1) is empty
     const rows = tableElement.table.tableRows
-    let targetRow = rows.slice(1).find((row) => {
-      const dateCell = row.tableCells?.[1]
-      const text = (dateCell?.content ?? [])
-        .flatMap((c) => c.paragraph?.elements ?? [])
-        .map((e) => e.textRun?.content ?? '')
-        .join('')
-        .trim()
-      return text.length === 0
-    })
+    const incomingDate = normalizeDateKey(body.tanggal || '')
+    const incomingTime = normalizeTimeKey(body.waktu || '')
+    const incomingSortKey = `${incomingDate}T${incomingTime}`
 
-    if (!targetRow) {
-      // Append a new row if all existing rows are filled
-      const lastRowIdx = rows.length - 1
-      await fetch(
-        `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}:batchUpdate`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            requests: [
-              {
-                insertTableRow: {
-                  tableCellLocation: {
-                    tableStartLocation: {
-                      tabId,
-                      index: tableElement.startIndex ?? 0,
-                    },
-                    rowIndex: lastRowIdx,
-                    columnIndex: 0,
-                  },
-                  insertBelow: true,
-                },
-              },
-            ],
-          }),
-        }
-      )
+    // 3. Determine chronological insertion point (oldest -> newest by date then time)
+    let insertBeforeIdx = -1
+    let firstEmptyIdx = -1
 
-      const refreshed = await fetch(
-        `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}?includeTabsContent=true`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      )
-      const refData = (await refreshed.json()) as typeof docData
-      const refTab = (refData.tabs ?? []).find(
-        (t) => t.tabProperties?.tabId === tabId
-      )
-      const refTable = (refTab?.documentTab?.body?.content ?? []).find((el) =>
-        Boolean(el.table)
-      ) as typeof tableElement | undefined
-      const refRows = refTable?.table?.tableRows ?? []
-      targetRow = refRows[refRows.length - 1]
+    for (let i = 1; i < rows.length; i++) {
+      const existingDateRaw = extractCellText(rows[i].tableCells?.[1])
+      if (!existingDateRaw) {
+        if (firstEmptyIdx === -1) firstEmptyIdx = i
+        continue
+      }
+      const existingKey = `${normalizeDateKey(existingDateRaw)}T${normalizeTimeKey(
+        extractCellText(rows[i].tableCells?.[2])
+      )}`
+      if (
+        incomingDate &&
+        existingKey > incomingSortKey &&
+        insertBeforeIdx === -1
+      ) {
+        insertBeforeIdx = i
+      }
     }
 
-    const cells = targetRow?.tableCells ?? []
-    const dateIdx = cells[1]?.content?.[0]?.startIndex
-    const timeIdx = cells[2]?.content?.[0]?.startIndex
-    const photoIdx = cells[3]?.content?.[0]?.startIndex
-    const noteIdx = cells[4]?.content?.[0]?.startIndex
+    let targetRowIdx = -1
+    let needsRenumber = false
 
-    // Insert in reverse index order so earlier indices don't shift!
-    const requests: Array<Record<string, unknown>> = []
+    if (insertBeforeIdx !== -1) {
+      // Insert new row directly ABOVE the first newer date so table stays oldest->newest
+      await batchUpdateDoc(docId, token, [
+        {
+          insertTableRow: {
+            tableCellLocation: {
+              tableStartLocation: {
+                tabId,
+                index: tableElement.startIndex ?? 0,
+              },
+              rowIndex: insertBeforeIdx,
+              columnIndex: 0,
+            },
+            insertBelow: false,
+          },
+        },
+      ])
+      targetRowIdx = insertBeforeIdx
+      needsRenumber = true
+    } else if (firstEmptyIdx !== -1) {
+      targetRowIdx = firstEmptyIdx
+    } else {
+      // All existing rows are filled; append below last row
+      await batchUpdateDoc(docId, token, [
+        {
+          insertTableRow: {
+            tableCellLocation: {
+              tableStartLocation: {
+                tabId,
+                index: tableElement.startIndex ?? 0,
+              },
+              rowIndex: rows.length - 1,
+              columnIndex: 0,
+            },
+            insertBelow: true,
+          },
+        },
+      ])
+      targetRowIdx = rows.length
+      needsRenumber = true
+    }
+
+    // Re-fetch fresh indices after structural row insert
+    if (needsRenumber) {
+      allTabs = await fetchDocumentTabs(docId, token)
+      matchedTab = allTabs.find((t) => t.tabProperties?.tabId === tabId)
+      tableElement = (matchedTab?.documentTab?.body?.content ?? []).find((el) =>
+        Boolean(el.table)
+      ) as DocTableElement | undefined
+    }
+
+    const freshRows = tableElement?.table?.tableRows ?? []
+    const targetRow = freshRows[targetRowIdx]
+    const cells = targetRow?.tableCells ?? []
+
+    // Build all text/image mutations sorted strictly by descending document index
+    interface IndexedMutation {
+      index: number
+      request: Record<string, unknown>
+    }
+    const mutations: IndexedMutation[] = []
+
+    const noteIdx = cells[4]?.content?.[0]?.startIndex
+    const photoIdx = cells[3]?.content?.[0]?.startIndex
+    const timeIdx = cells[2]?.content?.[0]?.startIndex
+    const dateIdx = cells[1]?.content?.[0]?.startIndex
+
     if (typeof noteIdx === 'number' && body.catatan?.trim()) {
-      requests.push({
-        insertText: {
-          location: { tabId, index: noteIdx },
-          text: body.catatan.trim(),
+      mutations.push({
+        index: noteIdx,
+        request: {
+          insertText: {
+            location: { tabId, index: noteIdx },
+            text: body.catatan.trim(),
+          },
         },
       })
     }
     if (typeof photoIdx === 'number') {
-      requests.push({
-        insertInlineImage: {
-          location: { tabId, index: photoIdx },
-          uri: imageUri,
-          objectSize: {
-            width: { magnitude: 110, unit: 'PT' },
+      mutations.push({
+        index: photoIdx,
+        request: {
+          insertInlineImage: {
+            location: { tabId, index: photoIdx },
+            uri: imageUri,
+            objectSize: {
+              width: { magnitude: 150, unit: 'PT' },
+            },
           },
         },
       })
     }
     if (typeof timeIdx === 'number' && body.waktu) {
-      requests.push({
-        insertText: {
-          location: { tabId, index: timeIdx },
-          text: body.waktu,
+      mutations.push({
+        index: timeIdx,
+        request: {
+          insertText: {
+            location: { tabId, index: timeIdx },
+            text: body.waktu,
+          },
         },
       })
     }
     if (typeof dateIdx === 'number' && body.tanggal) {
-      requests.push({
-        insertText: {
-          location: { tabId, index: dateIdx },
-          text: body.tanggal,
+      mutations.push({
+        index: dateIdx,
+        request: {
+          insertText: {
+            location: { tabId, index: dateIdx },
+            text: body.tanggal,
+          },
         },
       })
     }
 
-    const updateRes = await fetch(
-      `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}:batchUpdate`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ requests }),
-      }
-    )
+    // Keep "No" column (col 0) cleanly numbered 1, 2, 3...
+    for (let r = 1; r < freshRows.length; r++) {
+      const noCell = freshRows[r]?.tableCells?.[0]
+      const currentNo = extractCellText(noCell)
+      const desiredNo = String(r)
+      if (currentNo === desiredNo) continue
 
-    if (!updateRes.ok) {
-      const txt = await updateRes.text()
-      throw new Error(`Gagal menulis ke Google Docs (${updateRes.status}): ${txt.slice(0, 140)}`)
+      const para = noCell?.content?.[0]
+      const startIdx = para?.startIndex
+      const endIdx = para?.endIndex
+      if (typeof startIdx !== 'number') continue
+
+      // Delete old number text (excluding trailing newline at endIdx - 1) then insert desiredNo
+      if (typeof endIdx === 'number' && endIdx - 1 > startIdx) {
+        mutations.push({
+          index: startIdx,
+          request: {
+            deleteContentRange: {
+              range: { tabId, startIndex: startIdx, endIndex: endIdx - 1 },
+            },
+          },
+        })
+      }
+      mutations.push({
+        index: startIdx,
+        request: {
+          insertText: {
+            location: { tabId, index: startIdx },
+            text: desiredNo,
+          },
+        },
+      })
     }
+
+    // Sort descending by document index; at equal index, delete must run BEFORE insert
+    mutations.sort((a, b) => {
+      if (b.index !== a.index) return b.index - a.index
+      const aIsDelete = 'deleteContentRange' in a.request ? 0 : 1
+      const bIsDelete = 'deleteContentRange' in b.request ? 0 : 1
+      return aIsDelete - bIsDelete
+    })
+
+    const finalRequests: Array<Record<string, unknown>> = [
+      ...mutations.map((m) => m.request),
+      ...buildTableLayoutRequests(
+        tabId,
+        tableElement?.startIndex ?? 0,
+        freshRows.length
+      ),
+    ]
+
+    await batchUpdateDoc(docId, token, finalRequests)
 
     sendJson(res, 200, {
       ok: true,
-      tab: matchedTab.tabProperties.title,
+      tab: matchedTab?.tabProperties?.title,
+      rowNumber: targetRowIdx,
       submittedAt: new Date().toISOString(),
     })
   } catch (err) {
     sendJson(res, 500, {
-      error: err instanceof Error ? err.message : 'Gagal mengirim ke Google Docs',
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengirim ke Google Docs',
     })
   } finally {
     // Always delete temporary blob so no leftover files remain

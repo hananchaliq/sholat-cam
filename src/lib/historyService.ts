@@ -30,7 +30,12 @@ export function isPrayerRecorded(
   tanggal: string,
   jenisIbadah: PrayerType
 ): boolean {
-  return Boolean(history[tanggal]?.[jenisIbadah])
+  const day = history[tanggal]
+  if (!day) return false
+  if (day[jenisIbadah]) return true
+  if (jenisIbadah === "SHALAT JUM'AT" && day.DZUHUR) return true
+  if (jenisIbadah === 'DZUHUR' && day["SHALAT JUM'AT"]) return true
+  return false
 }
 
 export function mergeHistory(
@@ -86,7 +91,8 @@ export async function fetchDocsHistory(
   if (!clean) return null
   try {
     const res = await fetch(
-      `/api/docs-history?docId=${encodeURIComponent(clean)}`
+      `/api/docs-history?docId=${encodeURIComponent(clean)}&_t=${Date.now()}`,
+      { cache: 'no-store' }
     )
     if (!res.ok) return null
     const data = (await res.json()) as { history?: PrayerHistoryMap }

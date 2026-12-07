@@ -10,13 +10,69 @@ interface PrayerHistoryEntry {
   sentAt: string
   waktu: string
   source: 'auto' | 'manual'
+  tabTitle?: string
 }
 
 type PrayerHistoryMap = Record<string, Record<string, PrayerHistoryEntry>>
 
+interface DocTab {
+  tabProperties?: { tabId?: string; title?: string }
+  documentTab?: {
+    body?: {
+      content?: Array<{
+        table?: {
+          tableRows?: Array<{
+            tableCells?: Array<{
+              content?: Array<{
+                paragraph?: {
+                  elements?: Array<{ textRun?: { content?: string } }>
+                }
+              }>
+            }>
+          }>
+        }
+      }>
+    }
+  }
+  childTabs?: DocTab[]
+}
+
+const MONTH_MAP: Record<string, string> = {
+  jan: '01',
+  januari: '01',
+  feb: '02',
+  februari: '02',
+  mar: '03',
+  maret: '03',
+  apr: '04',
+  april: '04',
+  mei: '05',
+  may: '05',
+  jun: '06',
+  juni: '06',
+  jul: '07',
+  juli: '07',
+  agu: '08',
+  ags: '08',
+  agustus: '08',
+  aug: '08',
+  sep: '09',
+  sept: '09',
+  september: '09',
+  okt: '10',
+  oktober: '10',
+  oct: '10',
+  nov: '11',
+  november: '11',
+  des: '12',
+  desember: '12',
+  dec: '12',
+}
+
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
   res.end(JSON.stringify(body))
 }
 
@@ -61,25 +117,66 @@ async function getGoogleAccessToken(sa: ServiceAccountKey): Promise<string> {
 }
 
 function mapTabTitleToPrayerType(title: string): string | null {
-  const upper = title.toUpperCase().trim()
-  if (upper === 'SUBUH') return 'SUBUH'
-  if (upper === 'DHUHUR' || upper === 'DZUHUR') return 'DZUHUR'
-  if (upper === 'ASHAR') return 'ASHAR'
-  if (upper === 'MAGRIB' || upper === 'MAGHRIB') return 'MAGHRIB'
-  if (upper === 'ISYA') return 'ISYA'
+  const upper = title.toUpperCase().replace(/\s+/g, ' ').trim()
+  if (!upper || upper === 'TAB 1' || upper.includes('TEMPLATE')) return null
+  if (upper.includes('SUBUH')) return 'SUBUH'
+  if (
+    upper.includes('DHUHUR') ||
+    upper.includes('DZUHUR') ||
+    upper.includes('JUMAT') ||
+    upper.includes("JUM'AT")
+  ) {
+    return 'DZUHUR'
+  }
+  if (upper.includes('ASHAR') || upper.includes('ASAR')) return 'ASHAR'
+  if (upper.includes('MAGRIB') || upper.includes('MAGHRIB')) return 'MAGHRIB'
+  if (upper.includes('ISYA') || upper.includes('ISHA')) return 'ISYA'
+  if (upper.includes('DHUHA') || upper.includes('DUHA')) return 'DHUHA'
+  if (upper.includes('MENGAJI') || upper.includes('NGAJI')) return 'NGAJI BERSAMA'
+  if (upper.includes('TAHAJJUD') || upper.includes('TAHAJUD')) return 'TAHAJUD'
   return null
 }
 
 function normalizeDateString(raw: string): string | null {
   const trimmed = raw.trim()
   if (!trimmed) return null
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed
-  const dmy = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/)
+
+  // ISO YYYY-MM-DD or YYYY/MM/DD
+  const ymd = trimmed.match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})/)
+  if (ymd) {
+    const [, y, m, d] = ymd
+    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+  }
+
+  // DD/MM/YYYY or DD-MM-YYYY
+  const dmy = trimmed.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/)
   if (dmy) {
     const [, d, m, y] = dmy
     return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
   }
-  return trimmed
+
+  // Indonesian textual date: e.g. "04 Des 2026" or "4 Desember 2026"
+  const textMatch = trimmed.match(/(\d{1,2})\s+([a-zA-Z]+),?\s+(\d{4})/)
+  if (textMatch) {
+    const [, d, monRaw, y] = textMatch
+    const mon = MONTH_MAP[monRaw.toLowerCase()]
+    if (mon) return `${y}-${mon}-${d.padStart(2, '0')}`
+  }
+
+  return null
+}
+
+function normalizeTimeString(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return '--:--'
+  const match = trimmed.match(/(\d{1,2})[:.](\d{2})(?:\s*(AM|PM))?/i)
+  if (!match) return trimmed
+  let hh = Number(match[1])
+  const mm = match[2]
+  const ampm = match[3]?.toUpperCase()
+  if (ampm === 'PM' && hh < 12) hh += 12
+  if (ampm === 'AM' && hh === 12) hh = 0
+  return `${String(hh).padStart(2, '0')}:${mm}`
 }
 
 function extractCellText(cell: {
@@ -94,6 +191,17 @@ function extractCellText(cell: {
     .map((e) => e.textRun?.content ?? '')
     .join('')
     .trim()
+}
+
+function collectTabs(tabs?: DocTab[]): DocTab[] {
+  const result: DocTab[] = []
+  for (const tab of tabs ?? []) {
+    result.push(tab)
+    if (tab.childTabs?.length) {
+      result.push(...collectTabs(tab.childTabs))
+    }
+  }
+  return result
 }
 
 export default async function handler(
@@ -140,38 +248,18 @@ export default async function handler(
       throw new Error(`Gagal membaca Google Docs (${docRes.status}): ${txt.slice(0, 120)}`)
     }
 
-    const doc = (await docRes.json()) as {
-      tabs?: Array<{
-        tabProperties?: { title?: string }
-        documentTab?: {
-          body?: {
-            content?: Array<{
-              table?: {
-                tableRows?: Array<{
-                  tableCells?: Array<{
-                    content?: Array<{
-                      paragraph?: {
-                        elements?: Array<{ textRun?: { content?: string } }>
-                      }
-                    }>
-                  }>
-                }>
-              }
-            }>
-          }
-        }
-      }>
-    }
-
+    const doc = (await docRes.json()) as { tabs?: DocTab[] }
     const history: PrayerHistoryMap = {}
+    const tabCounts: Record<string, number> = {}
 
-    for (const tab of doc.tabs ?? []) {
+    for (const tab of collectTabs(doc.tabs)) {
       const title = tab.tabProperties?.title || ''
       const prayerType = mapTabTitleToPrayerType(title)
       if (!prayerType) continue
 
       const tableEl = (tab.documentTab?.body?.content ?? []).find((c) => c.table)
       const rows = tableEl?.table?.tableRows ?? []
+      let count = 0
 
       for (const row of rows.slice(1)) {
         const cells = row.tableCells ?? []
@@ -179,17 +267,26 @@ export default async function handler(
         const dateKey = normalizeDateString(rawDate)
         if (!dateKey) continue
 
-        const waktu = cells[2] ? extractCellText(cells[2]) : ''
+        const rawTime = cells[2] ? extractCellText(cells[2]) : ''
+        const waktu = normalizeTimeString(rawTime)
         if (!history[dateKey]) history[dateKey] = {}
         history[dateKey][prayerType] = {
           sentAt: dateKey,
-          waktu: waktu || '--:--',
+          waktu,
           source: 'auto',
+          tabTitle: title,
         }
+        count += 1
       }
+      tabCounts[prayerType] = count
     }
 
-    sendJson(res, 200, { ok: true, history })
+    sendJson(res, 200, {
+      ok: true,
+      history,
+      tabCounts,
+      syncedAt: new Date().toISOString(),
+    })
   } catch (err) {
     sendJson(res, 500, {
       error: err instanceof Error ? err.message : 'Gagal mengambil riwayat dari Google Docs',

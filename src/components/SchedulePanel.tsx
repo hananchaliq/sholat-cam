@@ -120,7 +120,7 @@ export function SchedulePanel({
     null
   )
   const [now, setNow] = useState(() => new Date())
-  const [showSunnah, setShowSunnah] = useState(false)
+  const [showSunnah, setShowSunnah] = useState(true)
   const [pushStatus, setPushStatus] = useState<string | null>(null)
   const [subscribing, setSubscribing] = useState(false)
 
@@ -547,7 +547,7 @@ export function SchedulePanel({
               onClick={() => setShowSunnah((v) => !v)}
               className="flex min-h-[40px] w-full items-center justify-between rounded-xl px-2 text-xs font-semibold text-[var(--text-muted)] transition-colors duration-150 hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             >
-              <span>Ibadah Sunnah (Opsional · {sunnahItems.length})</span>
+              <span>Ibadah Sunnah — Tab Docs (Dhuha · Mengaji · Tahajjud)</span>
               <ChevronDown
                 className={`h-4 w-4 transition-transform duration-200 ${
                   showSunnah ? 'rotate-180' : ''
@@ -569,10 +569,17 @@ export function SchedulePanel({
                       const record = getRecordForPrayer(item.prayer)
                       const checked = Boolean(record)
                       const scheduledTime = times ? times[item.timeKey] : '--:--'
+                      const displayLabel =
+                        item.prayer === 'NGAJI BERSAMA'
+                          ? 'Mengaji'
+                          : item.prayer === 'TAHAJUD'
+                            ? 'Tahajjud'
+                            : item.label
                       return (
                         <button
                           key={item.prayer}
                           type="button"
+                          aria-pressed={checked}
                           onClick={() =>
                             onTogglePrayer(
                               selectedDate,
@@ -581,7 +588,7 @@ export function SchedulePanel({
                               !checked
                             )
                           }
-                          className={`flex min-h-[50px] w-full items-center justify-between rounded-xl border px-3.5 py-2 text-left transition-colors duration-150 ${
+                          className={`flex min-h-[54px] w-full items-center justify-between rounded-xl border px-3.5 py-2 text-left transition-colors duration-150 ${
                             checked
                               ? 'border-[var(--accent-ring)] bg-[var(--accent-soft)]'
                               : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
@@ -597,11 +604,18 @@ export function SchedulePanel({
                             >
                               <Check className="h-3.5 w-3.5 stroke-[3]" />
                             </span>
-                            <span className="text-xs font-semibold text-[var(--text-primary)]">
-                              {item.label}
-                            </span>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-primary)]">
+                                {displayLabel}
+                              </span>
+                              <p className="text-[10.5px] text-[var(--text-muted)]">
+                                {record
+                                  ? `Tercatat di Docs${record.waktu && record.waktu !== '--:--' ? ` · ${record.waktu}` : ''}`
+                                  : 'Belum ada dokumentasi di Docs'}
+                              </p>
+                            </div>
                           </div>
-                          <span className="font-mono-nums text-xs text-[var(--text-muted)]">
+                          <span className="font-mono-nums text-xs font-semibold text-[var(--text-muted)]">
                             {scheduledTime}
                           </span>
                         </button>

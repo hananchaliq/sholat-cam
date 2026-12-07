@@ -67,6 +67,24 @@ export async function analyzePhotoWithAi(
 }
 
 /**
+ * Sorts imported photos strictly chronologically (oldest date first -> newest last,
+ * tie-breaking by 24h time). Items whose timestamp could not be read stay at the end.
+ */
+export function sortBatchChronologically(
+  items: BatchPhotoItem[]
+): BatchPhotoItem[] {
+  return [...items].sort((a, b) => {
+    const aFail = a.timeReadFailed ? 1 : 0
+    const bFail = b.timeReadFailed ? 1 : 0
+    if (aFail !== bFail) return aFail - bFail
+
+    const dateCmp = a.tanggal.localeCompare(b.tanggal)
+    if (dateCmp !== 0) return dateCmp
+    return a.waktu.localeCompare(b.waktu)
+  })
+}
+
+/**
  * Marks duplicate prayer photos on the same date + prayer type (e.g. two Ashar photos on 2026-12-02)
  * AND flags photos whose date + prayer type has already been submitted in history.
  */
@@ -74,18 +92,19 @@ export function markDuplicatePrayers(
   items: BatchPhotoItem[],
   history: PrayerHistoryMap = {}
 ): BatchPhotoItem[] {
+  const sorted = sortBatchChronologically(items)
   const counts = new Map<string, number>()
-  for (const item of items) {
+  for (const item of sorted) {
     const key = `${item.tanggal}|${item.jenisIbadah}`
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
 
   const seen = new Set<string>()
-  return items.map((item) => {
+  return sorted.map((item) => {
     const key = `${item.tanggal}|${item.jenisIbadah}`
     const total = counts.get(key) ?? 1
-    const isDuplicate = seen.has(key)
-    seen.add(key)
+    const isDuplicate = !item.timeReadFailed && seen.has(key)
+    if (!item.timeReadFailed) seen.add(key)
 
     const alreadySubmitted =
       item.sent || isPrayerRecorded(history, item.tanggal, item.jenisIbadah)

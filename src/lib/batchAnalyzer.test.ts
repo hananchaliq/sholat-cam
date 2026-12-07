@@ -53,4 +53,15 @@ describe('markDuplicatePrayers', () => {
     expect(result[0].alreadySubmitted).toBe(true)
     expect(result[1].alreadySubmitted).toBe(false)
   })
+
+  it('sorts batch items strictly chronologically oldest date first to newest last', () => {
+    const items: BatchPhotoItem[] = [
+      buildBatchItemFromPhoto('newest', makePhoto(new Date(2026, 11, 7, 11, 50)), true),
+      buildBatchItemFromPhoto('oldest', makePhoto(new Date(2026, 10, 8, 4, 20)), true),
+      buildBatchItemFromPhoto('middle', makePhoto(new Date(2026, 11, 2, 18, 5)), true),
+    ]
+
+    const result = markDuplicatePrayers(items)
+    expect(result.map((r) => r.id)).toEqual(['oldest', 'middle', 'newest'])
+  })
 })

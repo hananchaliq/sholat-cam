@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   AlertCircle,
@@ -53,18 +53,21 @@ interface GalleryPickerProps {
   onNotify?: (type: 'success' | 'error' | 'info', text: string) => void
 }
 
-const WAJIB_SELECT_OPTIONS: PrayerType[] = [
-  'SUBUH',
-  'DZUHUR',
-  'ASHAR',
-  'MAGHRIB',
-  'ISYA',
+const DOCS_TAB_OPTIONS: Array<{ value: PrayerType; label: string }> = [
+  { value: 'SUBUH', label: 'SUBUH' },
+  { value: 'DZUHUR', label: 'DHUHUR & JUMAT' },
+  { value: 'ASHAR', label: 'ASHAR' },
+  { value: 'MAGHRIB', label: 'MAGRIB' },
+  { value: 'ISYA', label: 'ISYA' },
+  { value: 'DHUHA', label: 'DHUHA' },
+  { value: 'NGAJI BERSAMA', label: 'MENGAJI' },
+  { value: 'TAHAJUD', label: 'TAHAJJUD' },
 ]
 
 export function GalleryPicker({
   profile,
   workerConfig,
-  history: _history,
+  history,
   batchItems,
   onUpdateBatch,
   onHistoryLoaded,
@@ -76,7 +79,11 @@ export function GalleryPicker({
   const [applyWatermark, setApplyWatermark] = useState(false)
   const [useAi, setUseAi] = useState(true)
   const [onlyPendingUnique, setOnlyPendingUnique] = useState(true)
-  const [docsHistory, setDocsHistory] = useState<PrayerHistoryMap>({})
+  const [docsHistory, setDocsHistory] = useState<PrayerHistoryMap>(history)
+
+  useEffect(() => {
+    setDocsHistory(history)
+  }, [history])
   const [isDragging, setIsDragging] = useState(false)
   const [lightboxItem, setLightboxItem] = useState<{
     src: string
@@ -288,7 +295,15 @@ export function GalleryPicker({
 
     setBatchSending(null)
     if (sentTotal > 0) {
-      onNotify?.('success', `${sentTotal} foto berhasil dikirim ke Google Docs!`)
+      const docsId = workerConfig.googleDocsId?.trim() || ''
+      if (docsId) {
+        const refreshed = await fetchDocsHistory(docsId)
+        if (refreshed) {
+          setDocsHistory(refreshed)
+          onHistoryLoaded(refreshed)
+        }
+      }
+      onNotify?.('success', `${sentTotal} foto berhasil dikirim urut (lama → baru) ke Google Docs!`)
     }
   }
 
@@ -550,9 +565,9 @@ export function GalleryPicker({
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
                         <select
-                          aria-label="Jenis sholat"
+                          aria-label="Jenis ibadah / tab Docs"
                           value={
-                            WAJIB_SELECT_OPTIONS.includes(item.jenisIbadah)
+                            DOCS_TAB_OPTIONS.some((o) => o.value === item.jenisIbadah)
                               ? item.jenisIbadah
                               : 'DZUHUR'
                           }
@@ -563,9 +578,9 @@ export function GalleryPicker({
                           }
                           className="h-[32px] rounded-lg border border-[var(--accent-ring)] bg-[var(--accent-soft)] px-2 py-0 text-[11px] font-bold leading-normal text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                         >
-                          {WAJIB_SELECT_OPTIONS.map((p) => (
-                            <option key={p} value={p}>
-                              {p}
+                          {DOCS_TAB_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
                             </option>
                           ))}
                         </select>
