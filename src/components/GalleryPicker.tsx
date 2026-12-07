@@ -311,65 +311,68 @@ export function GalleryPicker({
 
   return (
     <div className="flex flex-col gap-4">
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        onChange={(e) => void handleFilesChange(e)}
-        className="peer sr-only"
-        id="gallery-photo-input"
-      />
-
       {/* Upload + Options Row */}
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-        <motion.label
-          htmlFor="gallery-photo-input"
-          onDragOver={(e) => {
-            e.preventDefault()
-            setIsDragging(true)
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={(e) => void handleDrop(e)}
-          whileTap={{ scale: motionTokens.scale.subtlePress }}
-          transition={springs.snappy}
-          className={`surface-card flex min-h-[164px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[24px] border-2 border-dashed p-6 text-center transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
-            isDragging
-              ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-              : 'border-[var(--accent)]/40 hover:border-[var(--accent)]'
-          }`}
-        >
-          <ImagePlus className="h-8 w-8 text-[var(--accent)]" />
-          <div className="space-y-1">
-            <p className="text-sm font-bold text-[var(--text-primary)]">
-              {progress
-                ? `Menganalisis ${progress.done} / ${progress.total} foto...`
-                : isDragging
-                  ? 'Lepaskan foto di sini'
-                  : 'Import 1 atau Banyak Foto (50–100+)'}
-            </p>
-            <p className="mx-auto max-w-sm text-xs text-[var(--text-muted)]">
-              Seret foto atau ketuk untuk memilih. AI membaca watermark gambar &amp;
-              menyaring otomatis berdasarkan isi Google Docs.
-            </p>
-          </div>
-
-          {progress && (
-            <div className="mt-1 w-full max-w-xs space-y-1">
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
-                <motion.div
-                  className="h-full rounded-full bg-[var(--accent)]"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${progressPct}%` }}
-                  transition={springs.smooth}
-                />
-              </div>
-              <p className="font-mono-nums text-[10.5px] font-semibold text-[var(--accent)]">
-                {progressPct}% selesai
+        <div className="relative">
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={(e) => void handleFilesChange(e)}
+            className="peer sr-only"
+            id="gallery-photo-input"
+          />
+          <motion.label
+            htmlFor="gallery-photo-input"
+            onDragOver={(e) => {
+              e.preventDefault()
+              setIsDragging(true)
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => void handleDrop(e)}
+            whileTap={{ scale: motionTokens.scale.subtlePress }}
+            transition={springs.snappy}
+            className={`surface-card flex min-h-[172px] w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-[24px] border-2 border-dashed p-6 text-center transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
+              isDragging
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                : 'border-[var(--border-strong)] hover:border-[var(--accent)]'
+            }`}
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <ImagePlus aria-hidden="true" className="h-6 w-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-display text-[15.5px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                {progress
+                  ? `Menganalisis ${progress.done} / ${progress.total} foto...`
+                  : isDragging
+                    ? 'Lepaskan foto di sini'
+                    : 'Import 1 atau Banyak Foto (50–100+)'}
+              </p>
+              <p className="mx-auto max-w-sm text-xs text-[var(--text-muted)]">
+                Seret foto atau ketuk untuk memilih. AI membaca watermark gambar &amp;
+                menyaring otomatis berdasarkan isi Google Docs.
               </p>
             </div>
-          )}
-        </motion.label>
+
+            {progress && (
+              <div className="mt-1 w-full max-w-xs space-y-1">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
+                  <motion.div
+                    className="h-full rounded-full bg-[var(--accent)]"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${progressPct}%` }}
+                    transition={springs.smooth}
+                  />
+                </div>
+                <p className="font-mono-nums text-[10.5px] font-semibold text-[var(--accent)]">
+                  {progressPct}% selesai
+                </p>
+              </div>
+            )}
+          </motion.label>
+        </div>
 
         {/* Smart Switches */}
         <div className="surface-card flex flex-col justify-center divide-y divide-[var(--border-subtle)] rounded-[24px] px-4">
@@ -462,7 +465,7 @@ export function GalleryPicker({
                   ({skippedCount} sudah di Docs)
                 </span>
               )}
-              <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--accent)]">
+              <span className="rounded-full bg-[var(--bg-fill)] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--text-secondary)]">
                 Urut Lama ke Baru
               </span>
             </div>
@@ -577,7 +580,7 @@ export function GalleryPicker({
                               jenisIbadah: e.target.value as PrayerType,
                             })
                           }
-                          className="h-[32px] rounded-lg border border-[var(--accent-ring)] bg-[var(--accent-soft)] px-2 py-0 text-[11px] font-bold leading-normal text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                          className="font-display h-[32px] min-w-0 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-app)] px-2 py-0 text-[11px] font-bold leading-normal text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                         >
                           {DOCS_TAB_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -590,9 +593,9 @@ export function GalleryPicker({
                           <button
                             type="button"
                             onClick={() => onSelectForSubmit(item)}
-                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-ring)]"
+                            className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
                           >
-                            <Send className="h-3 w-3 text-[var(--accent)]" />
+                            <Send className="h-3 w-3 text-[var(--text-secondary)]" />
                             <span>Detail</span>
                           </button>
 
@@ -615,7 +618,7 @@ export function GalleryPicker({
                           onChange={(e) =>
                             handleUpdateItem(item.id, { tanggal: e.target.value })
                           }
-                          className="font-mono-nums min-h-[34px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 text-[11px] font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                          className="font-mono-nums min-h-[34px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 text-[11px] font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                         />
                         <input
                           type="time"
@@ -624,13 +627,13 @@ export function GalleryPicker({
                           onChange={(e) =>
                             handleUpdateItem(item.id, { waktu: e.target.value })
                           }
-                          className="font-mono-nums min-h-[34px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 text-[11px] font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                          className="font-mono-nums min-h-[34px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 text-[11px] font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                         />
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
                         {item.alreadySubmitted && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[var(--success-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--success)]">
                             <CheckCircle2 className="h-3 w-3" />
                             Sudah di Docs
                           </span>

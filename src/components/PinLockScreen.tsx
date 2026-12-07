@@ -57,37 +57,33 @@ export function PinLockScreen({ expectedPin, onUnlock }: PinLockScreenProps) {
   return (
     <motion.div
       key="pin-lock-screen"
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.98, filter: 'blur(4px)' }}
+      exit={{ opacity: 0, scale: 0.985 }}
       transition={springs.smooth}
-      className="safe-top safe-bottom relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[var(--bg-app)] px-5 py-8"
+      className="safe-top safe-bottom relative flex min-h-dvh w-full items-center justify-center bg-[var(--bg-app)] px-5 py-8"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/4 h-72 w-72 rounded-full opacity-15 blur-3xl"
-        style={{ background: 'radial-gradient(circle, var(--accent) 0%, transparent 72%)' }}
-      />
-
-      <div className="surface-card relative flex w-full max-w-[360px] flex-col items-center gap-7 rounded-[30px] px-6 py-8">
+      <div className="ios-group relative flex w-full max-w-[368px] flex-col items-center gap-7 rounded-[30px] px-6 py-8">
         <div className="flex flex-col items-center gap-3.5 text-center">
-          <SholatCamLogo size={62} animate={false} />
+          <SholatCamLogo size={60} animate={false} />
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent)]">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Akses Pribadi</span>
+              <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>Akses Jurnal Pribadi</span>
             </div>
-            <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
+            <h1 className="font-display text-[21px] font-bold tracking-[-0.025em] text-[var(--text-primary)]">
               Masukkan PIN SholatCam
             </h1>
             <p
               className={`text-xs transition-colors duration-150 ${
-                errorShake ? 'font-semibold text-[var(--danger)]' : 'text-[var(--text-muted)]'
+                errorShake
+                  ? 'font-semibold text-[var(--danger)]'
+                  : 'text-[var(--text-muted)]'
               }`}
             >
               {errorShake
                 ? 'PIN tidak cocok, silakan coba lagi.'
-                : 'Ketuk atau ketik 5 digit PIN untuk melanjutkan'}
+                : 'Ketuk atau ketik 5 digit PIN untuk membuka'}
             </p>
           </div>
         </div>
@@ -104,7 +100,7 @@ export function PinLockScreen({ expectedPin, onUnlock }: PinLockScreenProps) {
               <motion.span
                 key={i}
                 animate={{
-                  scale: filled ? 1.2 : 1,
+                  scale: filled ? 1.18 : 1,
                   backgroundColor: errorShake
                     ? 'var(--danger)'
                     : filled
@@ -123,8 +119,8 @@ export function PinLockScreen({ expectedPin, onUnlock }: PinLockScreenProps) {
           })}
         </motion.div>
 
-        {/* Numeric Keypad */}
-        <div className="grid w-full max-w-[264px] grid-cols-3 gap-2.5">
+        {/* Sculpted iOS Numeric Keypad */}
+        <div className="grid w-full max-w-[264px] grid-cols-3 gap-3">
           {KEYPAD.map((key, idx) => {
             if (key === '') {
               return <div key={`empty-${idx}`} />
@@ -138,9 +134,9 @@ export function PinLockScreen({ expectedPin, onUnlock }: PinLockScreenProps) {
                   whileTap={{ scale: motionTokens.scale.press }}
                   transition={springs.snappy}
                   onClick={handleBackspace}
-                  className="flex h-[58px] items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  className="flex h-[62px] cursor-pointer items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                 >
-                  <Delete className="h-5 w-5" />
+                  <Delete aria-hidden="true" className="h-5 w-5" />
                 </motion.button>
               )
             }
@@ -151,7 +147,7 @@ export function PinLockScreen({ expectedPin, onUnlock }: PinLockScreenProps) {
                 whileTap={{ scale: motionTokens.scale.press }}
                 transition={springs.snappy}
                 onClick={() => handleDigit(key)}
-                className="font-mono-nums flex h-[58px] items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xl font-bold text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent-ring)] hover:bg-[var(--bg-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                className="font-mono-nums flex h-[62px] cursor-pointer items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[22px] font-bold text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent-ring)] hover:bg-[var(--bg-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
                 {key}
               </motion.button>

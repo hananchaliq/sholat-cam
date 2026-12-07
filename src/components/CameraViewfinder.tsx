@@ -313,7 +313,7 @@ export function CameraViewfinder({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className={`relative mx-auto ${aspectClass} w-full touch-none overflow-hidden rounded-[26px] border border-[var(--border-subtle)] bg-[#060908] shadow-xl transition-[aspect-ratio] duration-200`}
+        className={`relative mx-auto ${aspectClass} w-full touch-none overflow-hidden rounded-[26px] border border-[var(--border-subtle)] bg-[#090C12] shadow-xl transition-[aspect-ratio] duration-200`}
       >
         {!cameraError ? (
           <video
@@ -331,21 +331,21 @@ export function CameraViewfinder({
           <div className="flex h-full flex-col items-center justify-center gap-3.5 p-6 text-center">
             <AlertCircle className="h-9 w-9 text-amber-400" />
             <div className="space-y-1">
-              <p className="text-sm font-bold text-white">Kamera belum aktif</p>
+              <p className="font-display text-base font-bold tracking-[-0.015em] text-white">Kamera belum aktif</p>
               <p className="max-w-xs text-xs text-slate-300">{cameraError}</p>
             </div>
             <div className="mt-1 flex flex-wrap justify-center gap-2">
               <button
                 type="button"
                 onClick={() => void startCamera()}
-                className="min-h-[42px] rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+                className="min-h-[42px] cursor-pointer rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
               >
                 Coba Lagi
               </button>
               <button
                 type="button"
                 onClick={onSwitchToGallery}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)]"
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)]"
               >
                 <ImageIcon className="h-3.5 w-3.5" />
                 Pilih dari Galeri
@@ -405,8 +405,9 @@ export function CameraViewfinder({
                 <button
                   key={opt}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleSelectAspect(opt)}
-                  className={`font-mono-nums relative min-h-[26px] rounded-full px-2.5 text-[10px] font-bold transition-colors ${
+                  className={`font-mono-nums relative min-h-[26px] cursor-pointer rounded-full px-2.5 text-[10px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white ${
                     active ? 'text-[var(--accent-fg)]' : 'text-white/80 hover:text-white'
                   }`}
                 >
@@ -434,8 +435,9 @@ export function CameraViewfinder({
                   <button
                     key={preset}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setZoom(preset)}
-                    className={`font-mono-nums relative min-h-[28px] min-w-[38px] rounded-full px-2 text-[11px] font-bold transition-colors ${
+                    className={`font-mono-nums relative min-h-[28px] min-w-[38px] cursor-pointer rounded-full px-2 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white ${
                       active ? 'text-[var(--accent-fg)]' : 'text-white/85 hover:text-white'
                     }`}
                   >
@@ -481,7 +483,7 @@ export function CameraViewfinder({
                   'inset 0 1px 0 rgba(255,255,255,0.5), inset 1px 0 0 rgba(255,255,255,0.25), inset 0 -1px 0 rgba(255,255,255,0.12), 0 10px 28px rgba(0,0,0,0.4)',
               }}
             >
-              <div className="relative flex w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/45 bg-[#1C2822] shadow-inner">
+              <div className="relative flex w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/45 bg-[#141A26] shadow-inner">
                 {location ? (
                   (() => {
                     const tile = latLngToTile(
@@ -523,7 +525,7 @@ export function CameraViewfinder({
                 style={{ textShadow: '0 1px 3px rgba(0,0,0,0.75)' }}
               >
                 <p className="truncate text-[11px] font-bold text-white">
-                  {location?.regionTitle || 'Menunggu lokasi GPS...'} 🇮🇩
+                  {location?.regionTitle || 'Menunggu lokasi GPS...'}
                 </p>
                 <p className="line-clamp-2 text-[9.5px] text-white/95">
                   {location?.fullAddress ||
@@ -564,12 +566,12 @@ export function CameraViewfinder({
       {/* Right Column (Desktop) / Bottom Stack (Mobile): Hardware Controls */}
       <div className="flex flex-col gap-3">
         {/* Desktop Aspect Ratio & Telemetry Card */}
-        <div className="surface-card hidden flex-col gap-3 rounded-2xl p-4 lg:flex">
+        <div className="ios-group hidden flex-col gap-3 p-4 lg:flex">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[var(--text-primary)]">
+            <span className="font-display text-sm font-bold tracking-[-0.015em] text-[var(--text-primary)]">
               Rasio Frame
             </span>
-            <span className="font-mono-nums text-[11px] text-[var(--accent)]">
+            <span className="font-mono-nums rounded-full bg-[var(--bg-fill)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--text-secondary)]">
               Auto ≤ 1 MB
             </span>
           </div>
@@ -580,8 +582,9 @@ export function CameraViewfinder({
                 <button
                   key={opt}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleSelectAspect(opt)}
-                  className={`font-mono-nums relative min-h-[36px] rounded-lg text-xs font-bold transition-colors ${
+                  className={`font-mono-nums relative min-h-[36px] cursor-pointer rounded-lg text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
                     active
                       ? 'text-[var(--accent-fg)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -691,7 +694,7 @@ export function CameraViewfinder({
                 minute: '2-digit',
               })}
             </span>
-            <p className="text-[10.5px] font-semibold text-[var(--accent)]">
+            <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
               Auto ≤ 1 MB
             </p>
           </div>

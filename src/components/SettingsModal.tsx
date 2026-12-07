@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -53,14 +53,43 @@ export function SettingsModal({
   onChangeWorkerConfig,
 }: SettingsModalProps) {
   const [copiedBot, setCopiedBot] = useState(false)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     if (!open) return
+    const previousFocus = document.activeElement as HTMLElement | null
+    const focusTimer = window.setTimeout(() => closeBtnRef.current?.focus(), 0)
+
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        onClose()
+        return
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        )
+        if (focusables.length === 0) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
     }
     window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
+    return () => {
+      window.clearTimeout(focusTimer)
+      window.removeEventListener('keydown', handleKey)
+      previousFocus?.focus?.()
+    }
   }, [open, onClose])
 
   if (typeof document === 'undefined') return null
@@ -94,6 +123,7 @@ export function SettingsModal({
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
             key="settings-dialog"
             role="dialog"
             aria-modal="true"
@@ -111,11 +141,12 @@ export function SettingsModal({
               <div className="relative flex items-center justify-center">
                 <h2
                   id="settings-title"
-                  className="text-[16px] font-bold tracking-[-0.02em]"
+                  className="font-display text-[17px] font-bold tracking-[-0.02em]"
                 >
                   Pengaturan
                 </h2>
                 <button
+                  ref={closeBtnRef}
                   type="button"
                   onClick={onClose}
                   className="absolute right-0 min-h-[36px] cursor-pointer rounded-full px-2.5 text-[14px] font-bold text-[var(--accent)] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
@@ -127,12 +158,18 @@ export function SettingsModal({
 
             {/* Scrollable iOS Inset Grouped Content */}
             <div className="flex-1 space-y-6 overflow-y-auto p-5">
-              {/* 1. Theme Switcher */}
-              <section className="space-y-2">
-                <div className="flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--text-muted)]">
-                  <Palette aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  <span>Tema Tampilan</span>
+              {/* 1. Theme Switcher (60-30-10 Proportional Preview) */}
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 px-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                    <Palette aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <span>Tema 60 · 30 · 10</span>
+                  </div>
+                  <span className="font-mono-nums hidden text-[10.5px] text-[var(--text-muted)] sm:inline">
+                    60% Base · 30% Surface · 10% Accent
+                  </span>
                 </div>
+
                 <div className="grid grid-cols-2 gap-2.5">
                   {THEMES.map((t) => {
                     const active = theme === t.id
@@ -140,41 +177,44 @@ export function SettingsModal({
                       <motion.button
                         key={t.id}
                         type="button"
+                        aria-pressed={active}
                         whileTap={{ scale: motionTokens.scale.subtlePress }}
                         transition={springs.snappy}
                         onClick={() => onChangeTheme(t.id)}
-                        className={`flex cursor-pointer flex-col gap-2 rounded-2xl border p-3.5 text-left transition-colors duration-150 ${
+                        className={`flex cursor-pointer flex-col gap-2.5 rounded-2xl border p-3.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                           active
                             ? 'border-[var(--accent)] bg-[var(--bg-surface)] ring-1 ring-[var(--accent)]'
                             : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
                         }`}
                       >
+                        {/* Proportional 60 / 30 / 10 Color Bar */}
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center">
+                          <div className="flex h-3 flex-1 overflow-hidden rounded-full ring-1 ring-[var(--border-strong)]">
                             <span
-                              className="h-4 w-4 rounded-full ring-1 ring-[var(--border-strong)]"
-                              style={{ backgroundColor: t.bgPreview }}
+                              style={{ width: '60%', backgroundColor: t.base60 }}
+                              title={`60% Base (${t.base60})`}
                             />
                             <span
-                              className="-ml-1.5 h-4 w-4 rounded-full ring-1 ring-[var(--border-strong)]"
-                              style={{ backgroundColor: t.surfacePreview }}
+                              style={{ width: '30%', backgroundColor: t.surface30 }}
+                              title={`30% Surface (${t.surface30})`}
                             />
                             <span
-                              className="-ml-1.5 h-4 w-4 rounded-full ring-1 ring-[var(--border-strong)]"
-                              style={{ backgroundColor: t.swatch }}
+                              style={{ width: '10%', backgroundColor: t.accent10 }}
+                              title={`10% Accent (${t.accent10})`}
                             />
                           </div>
                           {active && (
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
-                              <Check className="h-3 w-3 stroke-[3]" />
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
+                              <Check aria-hidden="true" className="h-3 w-3 stroke-[3]" />
                             </span>
                           )}
                         </div>
+
                         <div>
-                          <div className="text-[13px] font-bold text-[var(--text-primary)]">
+                          <div className="font-display text-[13.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
                             {t.label}
                           </div>
-                          <div className="text-[11px] leading-tight text-[var(--text-muted)]">
+                          <div className="mt-0.5 text-[10.5px] leading-snug text-[var(--text-muted)]">
                             {t.subtitle}
                           </div>
                         </div>
@@ -184,11 +224,11 @@ export function SettingsModal({
                 </div>
               </section>
 
-              {/* 2. Google Docs Integration (iOS Inset Grouped) */}
+              {/* 2. Google Docs Integration */}
               <section className="space-y-2">
                 <div className="flex items-center justify-between px-2">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
-                    <FileText aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <FileText aria-hidden="true" className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                     <span>Integrasi Google Docs</span>
                   </div>
                   {docsUrl && (
@@ -223,10 +263,10 @@ export function SettingsModal({
                         })
                       }
                       placeholder="https://docs.google.com/document/d/..."
-                      className="font-mono-nums min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                      className="font-mono-nums min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                     />
                     {cleanDocsId && (
-                      <p className="font-mono-nums truncate text-[11px] font-medium text-[var(--accent)]">
+                      <p className="font-mono-nums truncate text-[11px] font-medium text-[var(--success)]">
                         ID Aktif: {cleanDocsId}
                       </p>
                     )}
@@ -248,7 +288,7 @@ export function SettingsModal({
                     >
                       {copiedBot ? (
                         <>
-                          <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                          <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--success)]" />
                           <span>Tersalin</span>
                         </>
                       ) : (
@@ -262,10 +302,10 @@ export function SettingsModal({
                 </div>
               </section>
 
-              {/* 3. Student Profile & Watermark (iOS Inset Grouped) */}
+              {/* 3. Student Profile & Watermark */}
               <section className="space-y-2">
                 <div className="flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--text-muted)]">
-                  <User aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <User aria-hidden="true" className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                   <span>Profil &amp; Watermark Kamera</span>
                 </div>
 
@@ -278,7 +318,7 @@ export function SettingsModal({
                       onChangeProfile({ ...profile, namaSiswa: e.target.value })
                     }
                     placeholder="Nama Lengkap Siswa"
-                    className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                   />
 
                   <div className="grid grid-cols-2 gap-2">
@@ -291,7 +331,7 @@ export function SettingsModal({
                           kelas: e.target.value as StudentProfile['kelas'],
                         })
                       }
-                      className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                      className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                     >
                       <option value="">Pilih Kelas</option>
                       {KELAS_OPTIONS.map((k) => (
@@ -311,7 +351,7 @@ export function SettingsModal({
                             .value as StudentProfile['jenisKelamin'],
                         })
                       }
-                      className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                      className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                     >
                       <option value="">Jenis Kelamin</option>
                       {JENIS_KELAMIN_OPTIONS.map((jk) => (
@@ -340,7 +380,7 @@ export function SettingsModal({
                         })
                       }
                       placeholder="Captured by GPS Map Hanan"
-                      className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                      className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                     />
                   </div>
                 </div>
@@ -349,7 +389,7 @@ export function SettingsModal({
               {/* 4. iPhone PWA Install Guide */}
               <section className="space-y-2 pb-2">
                 <div className="flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--text-muted)]">
-                  <Smartphone aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <Smartphone aria-hidden="true" className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                   <span>Pasang di Layar Utama iPhone</span>
                 </div>
                 <div className="ios-group p-4">

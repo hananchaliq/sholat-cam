@@ -7,8 +7,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock,
   ExternalLink,
+  FileText,
 } from 'lucide-react'
 import type { PrayerType } from '../types/ibadah'
 import {
@@ -50,7 +50,7 @@ function shiftDate(ymd: string, deltaDays: number): string {
 
 function getWeekDates(anchorYmd: string): string[] {
   const dt = parseYmd(anchorYmd)
-  const day = dt.getDay() // 0 = Sun, 1 = Mon ...
+  const day = dt.getDay()
   const diffToMonday = day === 0 ? -6 : 1 - day
   dt.setDate(dt.getDate() + diffToMonday)
   const week: string[] = []
@@ -261,209 +261,199 @@ export function SchedulePanel({
     ? `https://docs.google.com/document/d/${cleanDocsId}/edit`
     : null
 
-  // Concentric Dual Activity Rings (Apple Fitness inspired: Outer = Wajib, Inner = Sunnah)
-  const ringSize = 96
-  const outerR = 40
-  const innerR = 29
-  const outerC = 2 * Math.PI * outerR
-  const innerC = 2 * Math.PI * innerR
-  const outerOffset = outerC * (1 - (wajibItems.length ? wajibDone / wajibItems.length : 0))
-  const innerOffset = innerC * (1 - (sunnahItems.length ? sunnahDone / sunnahItems.length : 0))
-
   return (
     <div className="flex flex-col gap-5">
-      {/* Row 1: Apple-Style Bento Widget Pair */}
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-        {/* Widget 1: Live Countdown Hero */}
-        <section
-          className="relative flex flex-col justify-between overflow-hidden rounded-[26px] p-5 shadow-sm"
+      {/* Row 1: Full-Width Architectural Timepiece Hero */}
+      <section
+        className="relative overflow-hidden rounded-[26px] p-5 text-[#F8FAFC] shadow-lg sm:p-7"
+        style={{
+          background: 'var(--hero-bg)',
+          border: '1px solid var(--hero-border)',
+        }}
+      >
+        {/* Subtle Architectural Hairline Grid */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.06]"
           style={{
-            background: 'var(--hero-bg)',
-            border: '1px solid var(--hero-border)',
+            backgroundImage:
+              'linear-gradient(to right, rgba(255,255,255,0.6) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.6) 1px, transparent 1px)',
+            backgroundSize: '44px 44px',
           }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-              {times?.sourceLabel || 'Jadwal Kemenag RI'}
-            </span>
-            <span className="font-mono-nums text-xs font-semibold text-[var(--text-muted)]">
-              {now.toLocaleTimeString('id-ID', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}{' '}
-              WIB
-            </span>
+        />
+
+        <div className="relative z-10 flex flex-col gap-6">
+          {/* Top Telemetry Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="text-xs font-semibold tracking-tight text-slate-200">
+                {times?.sourceLabel || 'Jadwal Kemenag RI'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs text-slate-300">
+              <span className="hidden sm:inline">{formatReadableDate(selectedDate)}</span>
+              <span className="font-mono-nums rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                {now.toLocaleTimeString('id-ID', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}{' '}
+                WIB
+              </span>
+            </div>
           </div>
 
-          <div className="mt-4 space-y-1">
-            {nextPrayer ? (
-              <>
-                <p className="text-xs font-medium text-[var(--text-secondary)]">
-                  Menuju {nextPrayer.label} pukul{' '}
-                  <span className="font-mono-nums font-semibold text-[var(--text-primary)]">
-                    {nextPrayer.time}
-                  </span>
-                </p>
-                <p className="font-mono-nums text-[36px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)]">
-                  {nextPrayer.countdown}
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-xs font-medium text-[var(--text-secondary)]">
-                  Arsip Jurnal Harian
-                </p>
-                <p className="text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                  {wajibDone === wajibItems.length
-                    ? '5 Waktu Lengkap'
-                    : `${wajibDone} dari ${wajibItems.length} Wajib`}
-                </p>
-              </>
-            )}
-            <p className="pt-1 text-xs text-[var(--text-muted)]">
-              {formatReadableDate(selectedDate)}
-            </p>
-          </div>
-        </section>
+          {/* Core Asymmetric Hero Content */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-[1.2fr_0.85fr] md:items-end">
+            {/* Left: Monumental Timepiece Countdown */}
+            <div className="space-y-2">
+              {nextPrayer ? (
+                <>
+                  <p className="text-xs font-medium text-slate-300">
+                    Sholat berikutnya · pukul{' '}
+                    <span className="font-mono-nums font-bold text-white">
+                      {nextPrayer.time} WIB
+                    </span>
+                  </p>
+                  <h2 className="font-display text-[32px] font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-[38px]">
+                    {nextPrayer.label}
+                  </h2>
+                  <p className="font-mono-nums pt-1 text-[40px] font-bold leading-none tracking-[-0.04em] text-white sm:text-[52px]">
+                    {nextPrayer.countdown}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs font-medium text-slate-300">
+                    Arsip Jurnal Google Docs
+                  </p>
+                  <h2 className="font-display text-[30px] font-bold leading-[1.08] tracking-[-0.03em] text-white sm:text-[38px]">
+                    {wajibDone === wajibItems.length
+                      ? '5 Waktu Lengkap'
+                      : `${wajibDone} dari ${wajibItems.length} Sholat Wajib`}
+                  </h2>
+                  <p className="text-sm text-slate-300">
+                    {sunnahDone > 0
+                      ? `Ditambah ${sunnahDone} ibadah sunnah tercatat di Google Docs.`
+                      : 'Pilih tanggal di pita kalender untuk meninjau riwayat 8 tab.'}
+                  </p>
+                </>
+              )}
+              <p className="pt-0.5 text-xs text-slate-400 sm:hidden">
+                {formatReadableDate(selectedDate)}
+              </p>
+            </div>
 
-        {/* Widget 2: Concentric Dual Activity Rings + Quick Controls */}
-        <section className="surface-card flex flex-col justify-between gap-4 rounded-[26px] p-5">
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <div>
-                <p className="text-xs font-semibold text-[var(--text-muted)]">
-                  Ringkasan Tab Docs
-                </p>
-                <p className="text-[15px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
-                  Progres Ibadah Harian
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
-                    <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-                    Sholat Wajib
+            {/* Right: 5-Segment Horizontal Wajib Meter + 3 Sunnah Pills + Primary 10% CTA */}
+            <div className="flex flex-col gap-3">
+              <div className="rounded-2xl border border-white/12 bg-white/[0.05] p-4">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-200">
+                    Progres Sholat Wajib
                   </span>
-                  <span className="font-mono-nums font-bold text-[var(--text-primary)]">
+                  <span className="font-mono-nums text-xs font-bold text-white">
                     {wajibDone}/{wajibItems.length}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
-                    <span className="h-2 w-2 rounded-full bg-[var(--accent-secondary)]" />
-                    Ibadah Sunnah
+
+                {/* 5-Segment Architectural Progress Bar */}
+                <div
+                  role="progressbar"
+                  aria-valuenow={wajibDone}
+                  aria-valuemin={0}
+                  aria-valuemax={wajibItems.length}
+                  aria-label={`Progres ${wajibDone} dari ${wajibItems.length} sholat wajib`}
+                  className="grid grid-cols-5 gap-1.5"
+                >
+                  {wajibItems.map((item) => {
+                    const done = Boolean(getRecordForPrayer(item.prayer))
+                    const isNextSlot =
+                      nextPrayer?.prayer === item.prayer &&
+                      !nextPrayer.label.includes('Besok')
+                    return (
+                      <div key={item.prayer} className="space-y-1.5">
+                        <div className="h-2 overflow-hidden rounded-full bg-white/15">
+                          <motion.div
+                            initial={{ scaleX: 0 }}
+                            animate={{ scaleX: done ? 1 : 0 }}
+                            transition={springs.gentle}
+                            style={{ transformOrigin: 'left center' }}
+                            className="h-full w-full rounded-full bg-emerald-400"
+                          />
+                        </div>
+                        <span
+                          className={`block truncate text-center text-[9.5px] font-semibold sm:text-[10.5px] ${
+                            done
+                              ? 'text-emerald-300'
+                              : isNextSlot
+                                ? 'text-white'
+                                : 'text-slate-400'
+                          }`}
+                        >
+                          {item.label === "Shalat Jum'at"
+                            ? "Jum'at"
+                            : item.label === 'Maghrib'
+                              ? 'Magrib'
+                              : item.label}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {/* 3 Sunnah Status Micro-Pills */}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-3">
+                  <span className="mr-1 text-[10.5px] font-medium text-slate-400">
+                    Sunnah:
                   </span>
-                  <span className="font-mono-nums font-bold text-[var(--text-primary)]">
-                    {sunnahDone}/{sunnahItems.length}
-                  </span>
+                  {sunnahItems.map((item) => {
+                    const done = Boolean(getRecordForPrayer(item.prayer))
+                    const label =
+                      item.prayer === 'NGAJI BERSAMA'
+                        ? 'Mengaji'
+                        : item.prayer === 'TAHAJUD'
+                          ? 'Tahajjud'
+                          : item.label
+                    return (
+                      <span
+                        key={item.prayer}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                          done
+                            ? 'bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-400/40'
+                            : 'bg-white/[0.06] text-slate-300'
+                        }`}
+                      >
+                        {done && <Check aria-hidden="true" className="h-2.5 w-2.5 stroke-[3]" />}
+                        {label}
+                      </span>
+                    )
+                  })}
                 </div>
               </div>
-            </div>
 
-            {/* Dual Activity Ring SVG */}
-            <div
-              role="progressbar"
-              aria-valuenow={wajibDone}
-              aria-valuemin={0}
-              aria-valuemax={wajibItems.length}
-              aria-label={`Progres ${wajibDone} dari ${wajibItems.length} sholat wajib dan ${sunnahDone} dari ${sunnahItems.length} sunnah`}
-              className="relative flex shrink-0 items-center justify-center"
-              style={{ width: ringSize, height: ringSize }}
-            >
-              <svg width={ringSize} height={ringSize} className="-rotate-90">
-                {/* Outer Track + Progress (Wajib) */}
-                <circle
-                  cx={ringSize / 2}
-                  cy={ringSize / 2}
-                  r={outerR}
-                  fill="none"
-                  stroke="var(--bg-elevated)"
-                  strokeWidth="8"
-                />
-                <motion.circle
-                  cx={ringSize / 2}
-                  cy={ringSize / 2}
-                  r={outerR}
-                  fill="none"
-                  stroke="var(--accent)"
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  strokeDasharray={outerC}
-                  initial={{ strokeDashoffset: outerC }}
-                  animate={{ strokeDashoffset: outerOffset }}
-                  transition={springs.gentle}
-                />
-                {/* Inner Track + Progress (Sunnah) */}
-                <circle
-                  cx={ringSize / 2}
-                  cy={ringSize / 2}
-                  r={innerR}
-                  fill="none"
-                  stroke="var(--bg-elevated)"
-                  strokeWidth="6.5"
-                />
-                <motion.circle
-                  cx={ringSize / 2}
-                  cy={ringSize / 2}
-                  r={innerR}
-                  fill="none"
-                  stroke="var(--accent-secondary)"
-                  strokeWidth="6.5"
-                  strokeLinecap="round"
-                  strokeDasharray={innerC}
-                  initial={{ strokeDashoffset: innerC }}
-                  animate={{ strokeDashoffset: innerOffset }}
-                  transition={springs.gentle}
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-mono-nums text-base font-bold leading-none text-[var(--text-primary)]">
-                  {Math.round(((wajibDone + sunnahDone) / (wajibItems.length + sunnahItems.length)) * 100)}%
-                </span>
-              </div>
+              {onOpenCamera && (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: motionTokens.scale.press }}
+                  transition={springs.snappy}
+                  onClick={onOpenCamera}
+                  className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-[13.5px] font-bold text-[var(--accent-fg)] shadow-md transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <Camera aria-hidden="true" className="h-4 w-4" />
+                  <span>Ambil Foto Sholat</span>
+                </motion.button>
+              )}
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Compact Action Pills */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--separator)] pt-3">
-            {docsUrl && (
-              <a
-                href={docsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-fg)]"
-              >
-                <span>Buka Docs</span>
-                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-              </a>
-            )}
-            <motion.button
-              type="button"
-              disabled={subscribing}
-              whileTap={{ scale: motionTokens.scale.press }}
-              transition={springs.snappy}
-              onClick={() => void handleEnablePush()}
-              className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--bg-fill)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-fill-active)] disabled:opacity-60"
-            >
-              <Bell aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <span>{subscribing ? 'Memproses...' : 'Notif Adzan'}</span>
-            </motion.button>
-          </div>
-          {pushStatus && (
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">
-              {pushStatus}
-            </p>
-          )}
-        </section>
-      </div>
-
-      {/* Row 2: Authentic iOS 7-Day Calendar Week Scroller */}
-      <section className="ios-group p-3.5">
+      {/* Row 2: 7-Day Horizontal Architectural Date Ribbon */}
+      <section className="ios-group p-3.5 sm:p-4">
         <div className="mb-3 flex items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold tracking-[-0.015em] text-[var(--text-primary)]">
+          <div className="flex items-center gap-2.5">
+            <h2 className="font-display text-[15px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
               {formatMonthYear(selectedDate)}
             </h2>
             {selectedDate !== today && (
@@ -478,7 +468,7 @@ export function SchedulePanel({
           </div>
 
           <div className="flex items-center gap-1">
-            <label className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-fill-active)] hover:text-[var(--text-primary)]">
+            <label className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-fill-active)] hover:text-[var(--text-primary)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--accent)]">
               <Calendar aria-hidden="true" className="h-4 w-4" />
               <input
                 type="date"
@@ -511,7 +501,7 @@ export function SchedulePanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-1.5">
           {weekDates.map((ymd) => {
             const dt = parseYmd(ymd)
             const active = ymd === selectedDate
@@ -522,8 +512,11 @@ export function SchedulePanel({
               <button
                 key={ymd}
                 type="button"
+                aria-label={`${formatReadableDate(ymd)}${count > 0 ? `, ${count} catatan Docs` : ''}`}
+                aria-pressed={active}
+                aria-current={active ? 'date' : undefined}
                 onClick={() => setSelectedDate(ymd)}
-                className={`relative flex min-h-[58px] cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`relative flex min-h-[60px] cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   active
                     ? 'text-[var(--accent-fg)]'
                     : 'text-[var(--text-primary)] hover:bg-[var(--bg-fill)]'
@@ -539,7 +532,7 @@ export function SchedulePanel({
                 <span
                   className={`relative z-10 text-[10.5px] font-semibold ${
                     active
-                      ? 'text-[var(--accent-fg)]/90'
+                      ? 'text-[var(--accent-fg)]'
                       : isToday
                         ? 'text-[var(--accent)]'
                         : 'text-[var(--text-muted)]'
@@ -556,7 +549,7 @@ export function SchedulePanel({
                     count > 0
                       ? active
                         ? 'bg-[var(--accent-fg)]'
-                        : 'bg-[var(--accent)]'
+                        : 'bg-[var(--success)]'
                       : 'bg-transparent'
                   }`}
                 />
@@ -566,15 +559,20 @@ export function SchedulePanel({
         </div>
       </section>
 
-      {/* Row 3: Authentic iOS Inset Grouped Lists (2 columns on Desktop, stacked on Mobile) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
-        {/* Group 1: 5 Sholat Wajib */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between px-3">
-            <h2 className="text-[13px] font-semibold text-[var(--text-muted)]">
-              Sholat Wajib (5 Tab Docs)
-            </h2>
-            <span className="font-mono-nums text-xs font-semibold text-[var(--accent)]">
+      {/* Row 3: Asymmetric 65% / 35% Split (Left: Wajib Timeline, Right: Sunnah + Controls) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.45fr_0.95fr] lg:items-start">
+        {/* Left Column (65%): Sholat Wajib Architectural Timeline */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-2">
+            <div>
+              <h2 className="font-display text-[15px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                Sholat Wajib
+              </h2>
+              <p className="text-[11.5px] text-[var(--text-muted)]">
+                Sinkron langsung ke 5 tab utama Google Docs
+              </p>
+            </div>
+            <span className="font-mono-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)]">
               {wajibDone}/{wajibItems.length}
             </span>
           </div>
@@ -591,7 +589,7 @@ export function SchedulePanel({
               return (
                 <div
                   key={item.prayer}
-                  className="ios-row flex min-h-[64px] items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--bg-fill)]"
+                  className="ios-row flex min-h-[70px] items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--bg-fill)]"
                 >
                   <button
                     type="button"
@@ -606,21 +604,26 @@ export function SchedulePanel({
                     }
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                   >
-                    <motion.span
-                      animate={{ scale: checked ? 1 : 0.95 }}
-                      transition={springs.snappy}
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150 ${
-                        checked
-                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
-                          : 'border-[var(--border-strong)] bg-transparent text-transparent'
-                      }`}
-                    >
-                      <Check className="h-3.5 w-3.5 stroke-[3]" />
-                    </motion.span>
+                    {/* Dedicated Left Horology Time Column */}
+                    <div className="w-[54px] shrink-0 border-r border-[var(--separator)] pr-3 text-left sm:w-[62px]">
+                      <span
+                        className={`font-mono-nums block text-[14.5px] font-bold leading-none ${
+                          isNext && !checked
+                            ? 'text-[var(--accent)]'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {scheduledTime}
+                      </span>
+                      <span className="mt-1 block text-[10px] font-medium text-[var(--text-muted)]">
+                        WIB
+                      </span>
+                    </div>
 
+                    {/* Prayer Name & Docs Record Metadata */}
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
                           {item.label}
                         </span>
                         {isNext && !checked && (
@@ -629,27 +632,24 @@ export function SchedulePanel({
                           </span>
                         )}
                       </div>
-                      <p className="truncate text-xs text-[var(--text-muted)]">
+                      <p
+                        className={`truncate text-xs ${
+                          checked
+                            ? 'font-medium text-[var(--success)]'
+                            : 'text-[var(--text-muted)]'
+                        }`}
+                      >
                         {record
                           ? record.source === 'auto'
-                            ? `Di Docs${record.waktu && record.waktu !== '--:--' ? ` (${record.waktu})` : ''}`
+                            ? `Tercatat di Docs${record.waktu && record.waktu !== '--:--' ? ` · ${record.waktu}` : ''}`
                             : 'Ditandai manual'
-                          : 'Belum dikirim'}
+                          : 'Belum tercatat'}
                       </p>
                     </div>
                   </button>
 
-                  <div className="flex shrink-0 items-center gap-2.5">
-                    <div className="flex items-center gap-1 text-right">
-                      <Clock
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5 text-[var(--text-muted)]"
-                      />
-                      <span className="font-mono-nums text-[13px] font-semibold text-[var(--text-secondary)]">
-                        {scheduledTime}
-                      </span>
-                    </div>
-
+                  {/* Right Actions: Quick Camera + Completion Toggle */}
+                  <div className="flex shrink-0 items-center gap-2">
                     {!checked && onOpenCamera && selectedDate === today && (
                       <motion.button
                         type="button"
@@ -657,106 +657,211 @@ export function SchedulePanel({
                         whileTap={{ scale: motionTokens.scale.press }}
                         transition={springs.snappy}
                         onClick={onOpenCamera}
-                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-fg)]"
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-fg)]"
                       >
                         <Camera aria-hidden="true" className="h-4 w-4" />
                       </motion.button>
                     )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </section>
 
-        {/* Group 2: 3 Ibadah Sunnah (Tab Docs: DHUHA, MENGAJI, TAHAJJUD) */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between px-3">
-            <h2 className="text-[13px] font-semibold text-[var(--text-muted)]">
-              Ibadah Sunnah (3 Tab Docs)
-            </h2>
-            <span className="font-mono-nums text-xs font-semibold text-[var(--accent-secondary)]">
-              {sunnahDone}/{sunnahItems.length}
-            </span>
-          </div>
-
-          <div className="ios-group">
-            {sunnahItems.map((item) => {
-              const record = getRecordForPrayer(item.prayer)
-              const checked = Boolean(record)
-              const scheduledTime = times ? times[item.timeKey] : '--:--'
-              const displayLabel =
-                item.prayer === 'NGAJI BERSAMA'
-                  ? 'Mengaji'
-                  : item.prayer === 'TAHAJUD'
-                    ? 'Tahajjud'
-                    : item.label
-
-              return (
-                <div
-                  key={item.prayer}
-                  className="ios-row flex min-h-[64px] items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--bg-fill)]"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={checked}
-                    onClick={() =>
-                      onTogglePrayer(
-                        selectedDate,
-                        item.prayer,
-                        scheduledTime,
-                        !checked
-                      )
-                    }
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                  >
-                    <motion.span
-                      animate={{ scale: checked ? 1 : 0.95 }}
-                      transition={springs.snappy}
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150 ${
+                    <motion.button
+                      type="button"
+                      aria-label={
                         checked
-                          ? 'border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-[var(--accent-fg)]'
-                          : 'border-[var(--border-strong)] bg-transparent text-transparent'
+                          ? `Batalkan tanda ${item.label}`
+                          : `Tandai ${item.label} selesai`
+                      }
+                      aria-pressed={checked}
+                      whileTap={{ scale: motionTokens.scale.press }}
+                      transition={springs.snappy}
+                      onClick={() =>
+                        onTogglePrayer(
+                          selectedDate,
+                          item.prayer,
+                          scheduledTime,
+                          !checked
+                        )
+                      }
+                      className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 transition-colors duration-150 ${
+                        checked
+                          ? 'border-[var(--success)] bg-[var(--success)] text-[var(--success-fg)]'
+                          : 'border-[var(--border-strong)] bg-transparent text-transparent hover:border-[var(--text-muted)]'
                       }`}
                     >
-                      <Check className="h-3.5 w-3.5 stroke-[3]" />
-                    </motion.span>
-
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                        {displayLabel}
-                      </span>
-                      <p className="truncate text-xs text-[var(--text-muted)]">
-                        {record
-                          ? `Di Docs${record.waktu && record.waktu !== '--:--' ? ` (${record.waktu})` : ''}`
-                          : 'Belum dikirim'}
-                      </p>
-                    </div>
-                  </button>
-
-                  <div className="flex shrink-0 items-center gap-2.5">
-                    <span className="font-mono-nums text-[13px] font-semibold text-[var(--text-secondary)]">
-                      {scheduledTime}
-                    </span>
-
-                    {!checked && onOpenCamera && selectedDate === today && (
-                      <motion.button
-                        type="button"
-                        aria-label={`Ambil foto ${displayLabel}`}
-                        whileTap={{ scale: motionTokens.scale.press }}
-                        transition={springs.snappy}
-                        onClick={onOpenCamera}
-                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
-                      >
-                        <Camera aria-hidden="true" className="h-4 w-4" />
-                      </motion.button>
-                    )}
+                      <Check aria-hidden="true" className="h-3.5 w-3.5 stroke-[3]" />
+                    </motion.button>
                   </div>
                 </div>
               )
             })}
           </div>
         </section>
+
+        {/* Right Column (35%): Ibadah Sunnah + Docs & Adzan Utility */}
+        <div className="flex flex-col gap-5">
+          {/* Ibadah Sunnah (3 Tab Docs) */}
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between px-2">
+              <div>
+                <h2 className="font-display text-[15px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                  Ibadah Sunnah
+                </h2>
+                <p className="text-[11.5px] text-[var(--text-muted)]">
+                  Tab DHUHA, MENGAJI &amp; TAHAJJUD
+                </p>
+              </div>
+              <span className="font-mono-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)]">
+                {sunnahDone}/{sunnahItems.length}
+              </span>
+            </div>
+
+            <div className="ios-group">
+              {sunnahItems.map((item) => {
+                const record = getRecordForPrayer(item.prayer)
+                const checked = Boolean(record)
+                const scheduledTime = times ? times[item.timeKey] : '--:--'
+                const displayLabel =
+                  item.prayer === 'NGAJI BERSAMA'
+                    ? 'Mengaji'
+                    : item.prayer === 'TAHAJUD'
+                      ? 'Tahajjud'
+                      : item.label
+
+                return (
+                  <div
+                    key={item.prayer}
+                    className="ios-row flex min-h-[64px] items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--bg-fill)]"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={checked}
+                      onClick={() =>
+                        onTogglePrayer(
+                          selectedDate,
+                          item.prayer,
+                          scheduledTime,
+                          !checked
+                        )
+                      }
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    >
+                      <span className="font-mono-nums w-[46px] shrink-0 text-[13px] font-bold text-[var(--text-secondary)]">
+                        {scheduledTime}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-display block text-[14.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
+                          {displayLabel}
+                        </span>
+                        <p
+                          className={`truncate text-xs ${
+                            checked
+                              ? 'font-medium text-[var(--success)]'
+                              : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {record
+                            ? `Tercatat di Docs${record.waktu && record.waktu !== '--:--' ? ` · ${record.waktu}` : ''}`
+                            : 'Opsional'}
+                        </p>
+                      </div>
+                    </button>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {!checked && onOpenCamera && selectedDate === today && (
+                        <motion.button
+                          type="button"
+                          aria-label={`Ambil foto ${displayLabel}`}
+                          whileTap={{ scale: motionTokens.scale.press }}
+                          transition={springs.snappy}
+                          onClick={onOpenCamera}
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-fill)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-fg)]"
+                        >
+                          <Camera aria-hidden="true" className="h-3.5 w-3.5" />
+                        </motion.button>
+                      )}
+                      <motion.button
+                        type="button"
+                        aria-label={
+                          checked
+                            ? `Batalkan tanda ${displayLabel}`
+                            : `Tandai ${displayLabel} selesai`
+                        }
+                        aria-pressed={checked}
+                        whileTap={{ scale: motionTokens.scale.press }}
+                        transition={springs.snappy}
+                        onClick={() =>
+                          onTogglePrayer(
+                            selectedDate,
+                            item.prayer,
+                            scheduledTime,
+                            !checked
+                          )
+                        }
+                        className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 transition-colors duration-150 ${
+                          checked
+                            ? 'border-[var(--success)] bg-[var(--success)] text-[var(--success-fg)]'
+                            : 'border-[var(--border-strong)] bg-transparent text-transparent hover:border-[var(--text-muted)]'
+                        }`}
+                      >
+                        <Check aria-hidden="true" className="h-3.5 w-3.5 stroke-[3]" />
+                      </motion.button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+
+          {/* Compact Docs & Notification Utility Panel */}
+          <section className="ios-group space-y-3 p-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-fill)] text-[var(--text-primary)]">
+                <FileText aria-hidden="true" className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-display text-[14px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
+                  Jurnal Google Docs
+                </h3>
+                <p className="text-[11.5px] text-[var(--text-muted)]">
+                  8 tab aktif · urut tanggal lama ke baru
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {docsUrl && (
+                <a
+                  href={docsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+                >
+                  <span>Buka Docs</span>
+                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                </a>
+              )}
+
+              <motion.button
+                type="button"
+                disabled={subscribing}
+                whileTap={{ scale: motionTokens.scale.press }}
+                transition={springs.snappy}
+                onClick={() => void handleEnablePush()}
+                className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-60 ${
+                  !docsUrl ? 'col-span-2' : ''
+                }`}
+              >
+                <Bell aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <span>{subscribing ? 'Memproses...' : 'Notif Adzan'}</span>
+              </motion.button>
+            </div>
+
+            {pushStatus && (
+              <p className="text-[11.5px] leading-snug text-[var(--text-secondary)]">
+                {pushStatus}
+              </p>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   )

@@ -109,10 +109,12 @@ export function SubmissionSheet({
 
   if (!photo) {
     return (
-      <div className="surface-card mx-auto flex max-w-md flex-col items-center justify-center gap-4 rounded-[26px] p-8 text-center">
-        <Camera className="h-10 w-10 text-[var(--accent)]" />
+      <div className="ios-group mx-auto flex max-w-md flex-col items-center justify-center gap-4 rounded-[26px] p-8 text-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--bg-fill)] text-[var(--text-primary)]">
+          <Camera aria-hidden="true" className="h-7 w-7" />
+        </div>
         <div className="space-y-1">
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
+          <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
             Belum ada foto untuk dikirim
           </h2>
           <p className="text-xs leading-relaxed text-[var(--text-muted)]">
@@ -126,9 +128,9 @@ export function SubmissionSheet({
             whileTap={{ scale: motionTokens.scale.press }}
             transition={springs.snappy}
             onClick={onBackToCamera}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-xs font-bold text-[var(--accent-fg)]"
+            className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-xs font-bold text-[var(--accent-fg)]"
           >
-            <Camera className="h-4 w-4" />
+            <Camera aria-hidden="true" className="h-4 w-4" />
             <span>Buka Kamera</span>
           </motion.button>
           {onSwitchToGallery && (
@@ -137,9 +139,9 @@ export function SubmissionSheet({
               whileTap={{ scale: motionTokens.scale.press }}
               transition={springs.snappy}
               onClick={onSwitchToGallery}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-4 text-xs font-semibold text-[var(--text-primary)]"
+              className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-4 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
             >
-              <Images className="h-4 w-4 text-[var(--accent)]" />
+              <Images aria-hidden="true" className="h-4 w-4 text-[var(--text-secondary)]" />
               <span>Import Galeri</span>
             </motion.button>
           )}
@@ -256,7 +258,7 @@ export function SubmissionSheet({
 
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono-nums rounded-lg bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
+            <span className="font-mono-nums rounded-lg bg-[var(--bg-fill)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-primary)]">
               {sizeKb} KB / 1024 KB
             </span>
             <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--text-muted)]">
@@ -267,12 +269,12 @@ export function SubmissionSheet({
           <button
             type="button"
             onClick={() => void handleSaveOrSharePhoto()}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-ring)]"
+            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
           >
             {typeof navigator.share === 'function' ? (
-              <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
             ) : (
-              <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <Download aria-hidden="true" className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
             )}
             <span>{photoSaved ? 'Tersimpan' : 'Simpan / Bagikan'}</span>
           </button>
@@ -287,14 +289,14 @@ export function SubmissionSheet({
 
       {/* Right Column: Unified Structured Editor & Submit CTA */}
       <div className="surface-card flex flex-col divide-y divide-[var(--border-subtle)] rounded-[24px]">
-        {/* Section 1: Prayer Type (5 Wajib Tabs) */}
+        {/* Section 1: Prayer Type (8 Docs Tabs) */}
         <section className="space-y-3 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs font-bold text-[var(--text-primary)]">
+            <h2 className="font-display text-sm font-bold tracking-[-0.015em] text-[var(--text-primary)]">
               Tab Tujuan Google Docs
             </h2>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent)]">
-              <Sparkles className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <Sparkles aria-hidden="true" className="h-3 w-3 text-[var(--accent)]" />
               {detectionReason}
             </span>
           </div>
@@ -306,8 +308,9 @@ export function SubmissionSheet({
                 <button
                   key={option.value}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => onChangeJenisIbadah(option.value)}
-                  className={`relative flex min-h-[40px] items-center justify-center rounded-xl px-1.5 text-[11px] font-bold transition-colors ${
+                  className={`relative flex min-h-[40px] min-w-0 cursor-pointer items-center justify-center rounded-xl px-1.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
                     selected
                       ? 'text-[var(--accent-fg)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -338,7 +341,7 @@ export function SubmissionSheet({
                 type="date"
                 value={tanggal}
                 onChange={(e) => onChangeTanggal(e.target.value)}
-                className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
               />
             </label>
 
@@ -350,7 +353,7 @@ export function SubmissionSheet({
                 type="time"
                 value={waktu}
                 onChange={(e) => onChangeWaktu(e.target.value)}
-                className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                className="font-mono-nums min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
               />
             </label>
           </div>
@@ -369,8 +372,9 @@ export function SubmissionSheet({
                   <button
                     key={preset}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setCatatan(preset)}
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
                       active
                         ? 'border-[var(--accent-ring)] bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -387,14 +391,14 @@ export function SubmissionSheet({
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Contoh: Berjamaah di Masjid"
-              className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
             />
           </div>
         </section>
 
         {/* Section 3: Student Profile */}
         <section className="space-y-2.5 p-4 sm:p-5">
-          <h2 className="text-xs font-bold text-[var(--text-primary)]">
+          <h2 className="font-display text-sm font-bold tracking-[-0.015em] text-[var(--text-primary)]">
             Identitas Siswa
           </h2>
           <input
@@ -405,7 +409,7 @@ export function SubmissionSheet({
             onChange={(e) =>
               onUpdateProfile({ ...profile, namaSiswa: e.target.value })
             }
-            className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+            className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
           />
           <div className="grid grid-cols-2 gap-2">
             <select
@@ -417,7 +421,7 @@ export function SubmissionSheet({
                   kelas: e.target.value as StudentProfile['kelas'],
                 })
               }
-              className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
             >
               <option value="">Pilih Kelas</option>
               {KELAS_OPTIONS.map((k) => (
@@ -435,7 +439,7 @@ export function SubmissionSheet({
                   jenisKelamin: e.target.value as StudentProfile['jenisKelamin'],
                 })
               }
-              className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-0 text-xs font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
             >
               <option value="">Jenis Kelamin</option>
               {JENIS_KELAMIN_OPTIONS.map((jk) => (
@@ -450,7 +454,7 @@ export function SubmissionSheet({
         {/* Section 4: Primary Action & Status */}
         <section className="space-y-2.5 p-4 sm:p-5">
           {alreadyRecorded && (
-            <div className="rounded-xl border border-[var(--accent-ring)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)]">
+            <div className="rounded-xl border border-[var(--success)]/30 bg-[var(--success-soft)] px-3 py-2 text-xs font-semibold text-[var(--success)]">
               <strong>{normalizedPrayer}</strong> pada{' '}
               <span className="font-mono-nums">{tanggal}</span> sudah tercatat di
               Google Docs. Kamu tetap bisa mengirim ulang jika diperlukan.
@@ -463,12 +467,12 @@ export function SubmissionSheet({
             onClick={() => void handleAutoSubmit()}
             whileTap={{ scale: motionTokens.scale.press }}
             transition={springs.snappy}
-            className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-lg disabled:opacity-60"
+            className="flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] shadow-lg disabled:opacity-60"
           >
             {autoSubmitting ? (
-              <RefreshCw className="h-4 w-4 animate-spin" />
+              <RefreshCw aria-hidden="true" className="h-4 w-4 animate-spin" />
             ) : (
-              <Send className="h-4 w-4" />
+              <Send aria-hidden="true" className="h-4 w-4" />
             )}
             <span>
               {autoSubmitting
@@ -482,7 +486,7 @@ export function SubmissionSheet({
               role="status"
               className={`rounded-xl border px-3 py-2.5 text-xs font-semibold ${
                 autoStatus.type === 'success'
-                  ? 'border-[var(--accent-ring)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  ? 'border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--success)]'
                   : 'border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)]'
               }`}
             >
@@ -495,13 +499,13 @@ export function SubmissionSheet({
               <button
                 type="button"
                 onClick={() => onMarkBatchSent(activeBatchId)}
-                className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                className={`flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
                   isSentInBatch
-                    ? 'border-[var(--accent-ring)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    ? 'border-[var(--success)]/35 bg-[var(--success-soft)] text-[var(--success)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)]'
                 }`}
               >
-                <CheckCircle2 className="h-4 w-4" />
+                <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
                 <span>{isSentInBatch ? 'Ditandai Terkirim' : 'Tandai Terkirim'}</span>
               </button>
             )}
@@ -509,18 +513,18 @@ export function SubmissionSheet({
             <button
               type="button"
               onClick={() => void handleCopySummary()}
-              className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] ${
+              className={`flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] ${
                 !activeBatchId ? 'sm:col-span-2' : ''
               }`}
             >
               {copied ? (
                 <>
-                  <Check className="h-4 w-4 text-[var(--accent)]" />
+                  <Check aria-hidden="true" className="h-4 w-4 text-[var(--success)]" />
                   <span>Ringkasan Tersalin</span>
                 </>
               ) : (
                 <>
-                  <Copy className="h-4 w-4 text-[var(--text-muted)]" />
+                  <Copy aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" />
                   <span>Salin Ringkasan Data</span>
                 </>
               )}

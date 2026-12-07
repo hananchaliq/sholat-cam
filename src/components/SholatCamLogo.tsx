@@ -8,8 +8,8 @@ interface SholatCamLogoProps {
 }
 
 /**
- * Multi-element custom SVG camera logo matching the forest-emerald & off-white
- * layered squircle style, with per-element Motion UI animation.
+ * Theme-adaptive minimalist camera & crescent aperture mark.
+ * Uses CSS tokens so the mark obeys each theme's 60-30-10 color palette seamlessly.
  */
 export function SholatCamLogo({
   size = 64,
@@ -26,97 +26,90 @@ export function SholatCamLogo({
       className={className}
       aria-label="Logo SholatCam"
     >
-      {/* Outer squircle container (single clean border, no double stroke) */}
+      {/* Squircle 30% container */}
       <motion.rect
         x="4"
         y="4"
         width="112"
         height="112"
         rx="28"
-        fill="#1B4D38"
-        initial={animate ? { scale: 0.84, opacity: 0 } : false}
+        fill="var(--bg-elevated)"
+        stroke="var(--border-strong)"
+        strokeWidth="2"
+        initial={animate ? { scale: 0.86, opacity: 0 } : false}
         animate={{ scale: 1, opacity: 1 }}
         transition={springs.smooth}
       />
 
-      {/* Top camera prism / shutter button */}
+      {/* Camera shutter crown (10% accent) */}
       <motion.rect
-        x="45"
-        y="30"
-        width="30"
+        x="44"
+        y="28"
+        width="32"
         height="11"
-        rx="5"
-        fill="#10B981"
+        rx="5.5"
+        fill="var(--accent)"
         initial={animate ? { y: 6, opacity: 0 } : false}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ ...springs.snappy, delay: 0.14 }}
+        transition={{ ...springs.snappy, delay: 0.12 }}
       />
 
-      {/* Off-white camera body */}
+      {/* Sculpted camera silhouette */}
       <motion.rect
-        x="26"
-        y="37"
-        width="68"
-        height="48"
-        rx="11"
-        fill="#F1F5F9"
-        initial={animate ? { scale: 0.85, opacity: 0 } : false}
+        x="24"
+        y="36"
+        width="72"
+        height="52"
+        rx="14"
+        fill="var(--text-primary)"
+        initial={animate ? { scale: 0.88, opacity: 0 } : false}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ ...springs.snappy, delay: 0.18 }}
+        transition={{ ...springs.snappy, delay: 0.16 }}
       />
 
-      {/* Left emerald grip band */}
-      <motion.path
-        d="M26 48C26 41.9249 30.9249 37 37 37H41V85H37C30.9249 85 26 80.0751 26 74V48Z"
-        fill="#059669"
-        initial={animate ? { x: -8, opacity: 0 } : false}
-        animate={{ x: 0, opacity: 1 }}
+      {/* Lens housing */}
+      <motion.circle
+        cx="60"
+        cy="62"
+        r="17"
+        fill="var(--bg-app)"
+        initial={animate ? { scale: 0.4, opacity: 0 } : false}
+        animate={{ scale: 1, opacity: 1 }}
         transition={{ ...springs.snappy, delay: 0.24 }}
       />
 
-      {/* Outer dark-emerald lens ring */}
+      {/* Inner metallic aperture ring */}
       <motion.circle
-        cx="64"
-        cy="61"
-        r="15"
-        fill="#064E3B"
-        initial={animate ? { scale: 0.3, opacity: 0 } : false}
+        cx="60"
+        cy="62"
+        r="10.5"
+        stroke="var(--accent)"
+        strokeWidth="2.75"
+        initial={animate ? { scale: 0.5, opacity: 0 } : false}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ ...springs.snappy, delay: 0.3 }}
       />
 
-      {/* Inner slate lens ring */}
+      {/* Aperture focal point */}
       <motion.circle
-        cx="64"
-        cy="61"
-        r="9.5"
-        stroke="#94A3B8"
-        strokeWidth="2.5"
-        initial={animate ? { scale: 0.5, opacity: 0 } : false}
-        animate={{ scale: 1, opacity: 1 }}
+        cx="60"
+        cy="62"
+        r="4"
+        fill="var(--accent)"
+        initial={animate ? { scale: 0 } : false}
+        animate={{ scale: 1 }}
         transition={{ ...springs.snappy, delay: 0.36 }}
       />
 
-      {/* Center emerald lens core */}
+      {/* Top-right viewfinder beacon */}
       <motion.circle
-        cx="64"
-        cy="61"
-        r="4.5"
-        fill="#10B981"
-        initial={animate ? { scale: 0 } : false}
-        animate={{ scale: 1 }}
-        transition={{ ...springs.snappy, delay: 0.42 }}
-      />
-
-      {/* Top-right flash dot */}
-      <motion.circle
-        cx="84"
-        cy="46"
-        r="3"
-        fill="#10B981"
+        cx="83"
+        cy="47"
+        r="3.2"
+        fill="var(--accent)"
         initial={animate ? { scale: 0, opacity: 0 } : false}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ ...springs.snappy, delay: 0.46 }}
+        transition={{ ...springs.snappy, delay: 0.4 }}
       />
     </svg>
   )

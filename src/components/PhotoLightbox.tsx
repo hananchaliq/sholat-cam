@@ -15,12 +15,22 @@ export function PhotoLightbox({ src, caption, onClose }: PhotoLightboxProps) {
 
   useEffect(() => {
     if (!src) return
-    closeBtnRef.current?.focus()
+    const previousFocus = document.activeElement as HTMLElement | null
+    const focusTimer = window.setTimeout(() => closeBtnRef.current?.focus(), 0)
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        onClose()
+      } else if (e.key === 'Tab') {
+        e.preventDefault()
+        closeBtnRef.current?.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.clearTimeout(focusTimer)
+      window.removeEventListener('keydown', onKey)
+      previousFocus?.focus?.()
+    }
   }, [src, onClose])
 
   if (typeof document === 'undefined') return null

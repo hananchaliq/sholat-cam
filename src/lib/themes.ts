@@ -1,72 +1,81 @@
 export type ThemeId =
-  | 'emerald-dark'
-  | 'midnight-amoled'
-  | 'warm-sand'
-  | 'sage-light'
+  | 'nocturne-gold'
+  | 'porcelain-cobalt'
+  | 'obsidian-bronze'
+  | 'stone-teal'
 
 export interface ThemeOption {
   id: ThemeId
   label: string
   subtitle: string
-  swatch: string
-  bgPreview: string
-  surfacePreview: string
+  /** 60% dominant base hex */
+  base60: string
+  /** 30% structural surface hex */
+  surface30: string
+  /** 10% accent highlight hex */
+  accent10: string
   themeColor: string
   isDark: boolean
 }
 
+/**
+ * Strict 60-30-10 Color Architecture across 4 distinct editorial & iOS-native themes:
+ * - 60% Dominant Base (canvas & breathing room)
+ * - 30% Secondary Structural Surface (grouped lists, panels, chrome)
+ * - 10% High-Contrast Accent (primary CTAs, active pill, live markers)
+ */
 export const THEMES: ThemeOption[] = [
   {
-    id: 'emerald-dark',
-    label: 'Obsidian Dark',
-    subtitle: 'Gelap elegan khas iOS',
-    swatch: '#10B981',
-    bgPreview: '#070A09',
-    surfacePreview: '#121816',
-    themeColor: '#070A09',
+    id: 'nocturne-gold',
+    label: 'Nocturne Gold',
+    subtitle: '60% Navy · 30% Slate · 10% Brass Gold',
+    base60: '#0B101B',
+    surface30: '#141C2E',
+    accent10: '#E0B05C',
+    themeColor: '#0B101B',
     isDark: true,
   },
   {
-    id: 'midnight-amoled',
-    label: 'Pure OLED',
-    subtitle: 'Hitam pekat hemat baterai',
-    swatch: '#34D399',
-    bgPreview: '#000000',
-    surfacePreview: '#0C110F',
-    themeColor: '#000000',
-    isDark: true,
-  },
-  {
-    id: 'warm-sand',
-    label: 'Alabaster Light',
-    subtitle: 'Putih bersih profesional',
-    swatch: '#047857',
-    bgPreview: '#F2F4F3',
-    surfacePreview: '#FFFFFF',
-    themeColor: '#F2F4F3',
+    id: 'porcelain-cobalt',
+    label: 'Porcelain Cobalt',
+    subtitle: '60% Porcelain · 30% White · 10% Cobalt',
+    base60: '#F3F6FA',
+    surface30: '#FFFFFF',
+    accent10: '#1D4ED8',
+    themeColor: '#F3F6FA',
     isDark: false,
   },
   {
-    id: 'sage-light',
-    label: 'Mist Sage',
-    subtitle: 'Hijau lembut siang hari',
-    swatch: '#047857',
-    bgPreview: '#E8F0EC',
-    surfacePreview: '#FFFFFF',
-    themeColor: '#E8F0EC',
+    id: 'obsidian-bronze',
+    label: 'Obsidian Bronze',
+    subtitle: '60% Obsidian · 30% Zinc · 10% Champagne',
+    base60: '#09090B',
+    surface30: '#151519',
+    accent10: '#EAB308',
+    themeColor: '#09090B',
+    isDark: true,
+  },
+  {
+    id: 'stone-teal',
+    label: 'Stone Teal',
+    subtitle: '60% Stone · 30% White · 10% Deep Teal',
+    base60: '#F1F4F5',
+    surface30: '#FFFFFF',
+    accent10: '#0F766E',
+    themeColor: '#F1F4F5',
     isDark: false,
   },
 ]
 
-const THEME_KEY = 'sholatcam_theme_v1'
+const THEME_KEY = 'sholatcam_theme_v2'
 
 export function loadTheme(): ThemeId {
   try {
     const saved = localStorage.getItem(THEME_KEY) as ThemeId | null
     if (saved && THEMES.some((t) => t.id === saved)) return saved
-    return 'emerald-dark'
+    return 'nocturne-gold'
   } catch {
-    return 'emerald-dark'
+    return 'nocturne-gold'
   }
 }
 
