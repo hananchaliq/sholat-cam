@@ -39,12 +39,18 @@ import {
 import { renderPhotoWithWatermark } from '../lib/watermarkRenderer'
 import { compressCanvasToMaxBytes } from '../lib/imageCompressor'
 import { motionTokens, springs } from '../lib/motionTokens'
+import type { PrayerHistoryMap } from '../lib/historyService'
+import type { DailyPrayerTimes } from '../lib/prayerSchedule'
+import type { MissingPrayerSlot } from '../lib/missingPrayers'
+import { MissingPrayerTemplatesPanel } from './MissingPrayerTemplatesPanel'
 
 interface CameraViewfinderProps {
   note: string
   onChangeNote?: (nextNote: string) => void
   onCaptured: (photo: ProcessedPhoto) => void
   onSwitchToGallery: () => void
+  history: PrayerHistoryMap
+  dailyTimes?: DailyPrayerTimes | null
 }
 
 const ZOOM_PRESETS = [0.5, 1, 1.5, 2, 3] as const
@@ -68,6 +74,8 @@ export function CameraViewfinder({
   onChangeNote,
   onCaptured,
   onSwitchToGallery,
+  history,
+  dailyTimes = null,
 }: CameraViewfinderProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -98,6 +106,7 @@ export function CameraViewfinder({
   const [clockState, setClockState] = useState<CameraClockState>(DEFAULT_CAMERA_CLOCK)
   const [draftDate, setDraftDate] = useState<string | null>(null)
   const [draftTime, setDraftTime] = useState<string | null>(null)
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null)
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000)
@@ -122,11 +131,13 @@ export function CameraViewfinder({
     setNow(currentNow)
     setDraftDate(null)
     setDraftTime(null)
+    setActiveTemplateId(null)
     setClockState((prev) => setSyncToPhone(prev, !prev.syncToPhone))
   }
 
   const handleCustomDateChange = (dateStr: string) => {
     setDraftDate(dateStr)
+    setActiveTemplateId(null)
     const currentNow = new Date()
     setNow(currentNow)
     setClockState((prev) => applyCustomDate(currentNow, prev, dateStr))
@@ -134,6 +145,7 @@ export function CameraViewfinder({
 
   const handleCustomTimeChange = (timeStr: string) => {
     setDraftTime(timeStr)
+    setActiveTemplateId(null)
     const currentNow = new Date()
     setNow(currentNow)
     setClockState((prev) => applyCustomTime(currentNow, prev, timeStr))
@@ -144,6 +156,7 @@ export function CameraViewfinder({
     setNow(currentNow)
     setDraftDate(null)
     setDraftTime(null)
+    setActiveTemplateId(null)
     setClockState((prev) => nudgeCameraClock(prev, delta))
   }
 
@@ -152,7 +165,24 @@ export function CameraViewfinder({
     setNow(currentNow)
     setDraftDate(null)
     setDraftTime(null)
+    setActiveTemplateId(null)
     setClockState(DEFAULT_CAMERA_CLOCK)
+  }
+
+  const handleSelectMissingTemplate = (slot: MissingPrayerSlot) => {
+    const currentNow = new Date()
+    setNow(currentNow)
+    setDraftDate(null)
+    setDraftTime(null)
+    setActiveTemplateId(slot.id)
+    setClockState(() => {
+      const withDate = applyCustomDate(
+        currentNow,
+        DEFAULT_CAMERA_CLOCK,
+        slot.tanggal
+      )
+      return applyCustomTime(currentNow, withDate, slot.suggestedTime)
+    })
   }
 
   const fetchLocation = useCallback(async () => {
@@ -964,6 +994,16 @@ export function CameraViewfinder({
             )}
           </div>
         </section>
+
+        {/* Camera-Only Panel: Automatic Missing-Prayer Time Templates (6 Nov -> Today) */}
+        <MissingPrayerTemplatesPanel
+          history={history}
+          dailyTimes={dailyTimes}
+          now={now}
+          activeTemplateId={activeTemplateId}
+          onSelectTemplate={handleSelectMissingTemplate}
+          onClearTemplate={handleResetToPhoneNow}
+        />
       </div>
     </div>
   )

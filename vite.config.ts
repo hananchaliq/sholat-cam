@@ -42,6 +42,15 @@ export default defineConfig({
       },
     }),
   ],
+  preview: {
+    proxy: {
+      // Read-only proxy for local visual previews so live Google Docs history loads cleanly
+      '/api/docs-history': {
+        target: 'https://sholat.naan.my.id',
+        changeOrigin: true,
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ExternalLink,
   FileText,
+  Trash2,
 } from 'lucide-react'
 import type { PrayerType } from '../types/ibadah'
 import {
@@ -20,6 +21,7 @@ import { getCurrentCoordinates } from '../lib/locationService'
 import { formatDateInput } from '../lib/prayerDetector'
 import type { PrayerHistoryMap } from '../lib/historyService'
 import { motionTokens, springs } from '../lib/motionTokens'
+import { DeleteDocsModal, type DeleteDocsTarget } from './DeleteDocsModal'
 
 interface SchedulePanelProps {
   history: PrayerHistoryMap
@@ -33,6 +35,33 @@ interface SchedulePanelProps {
     waktu: string,
     checked: boolean
   ) => void
+  onDeleteDocsPrayer?: (
+    tanggal: string,
+    jenisIbadah: PrayerType,
+    waktu: string
+  ) => Promise<void>
+}
+
+function getDocsTabName(prayer: PrayerType): string {
+  switch (prayer) {
+    case 'SUBUH':
+      return 'SUBUH'
+    case 'DZUHUR':
+    case "SHALAT JUM'AT":
+      return 'DHUHUR&JUMAT'
+    case 'ASHAR':
+      return 'ASHAR'
+    case 'MAGHRIB':
+      return 'MAGRIB'
+    case 'ISYA':
+      return 'ISYA'
+    case 'DHUHA':
+      return 'DHUHA'
+    case 'NGAJI BERSAMA':
+      return 'MENGAJI'
+    case 'TAHAJUD':
+      return 'TAHAJJUD'
+  }
 }
 
 const SHORT_DAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] as const
@@ -137,6 +166,7 @@ export function SchedulePanel({
   googleDocsId,
   onOpenCamera,
   onTogglePrayer,
+  onDeleteDocsPrayer,
 }: SchedulePanelProps) {
   const [today] = useState(() => formatDateInput(new Date()))
   const [selectedDate, setSelectedDate] = useState(today)
@@ -147,6 +177,48 @@ export function SchedulePanel({
   const [now, setNow] = useState(() => new Date())
   const [pushStatus, setPushStatus] = useState<string | null>(null)
   const [subscribing, setSubscribing] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<DeleteDocsTarget | null>(null)
+  const [deletingDocs, setDeletingDocs] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const handleRequestDeleteDocs = (
+    prayer: PrayerType,
+    label: string,
+    waktu?: string
+  ) => {
+    const cleanTime = waktu && waktu !== '--:--' ? waktu : ''
+    setDeleteError(null)
+    setDeleteTarget({
+      tanggal: selectedDate,
+      readableDate: formatReadableDate(selectedDate),
+      prayer,
+      label,
+      tabName: getDocsTabName(prayer),
+      waktu: cleanTime,
+    })
+  }
+
+  const handleConfirmDeleteDocs = async () => {
+    if (!deleteTarget || !onDeleteDocsPrayer || deletingDocs) return
+    setDeletingDocs(true)
+    setDeleteError(null)
+    try {
+      await onDeleteDocsPrayer(
+        deleteTarget.tanggal,
+        deleteTarget.prayer,
+        deleteTarget.waktu
+      )
+      setDeleteTarget(null)
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghapus catatan dari Google Docs'
+      )
+    } finally {
+      setDeletingDocs(false)
+    }
+  }
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000)
@@ -648,8 +720,28 @@ export function SchedulePanel({
                     </div>
                   </button>
 
-                  {/* Right Actions: Quick Camera + Completion Toggle */}
+                  {/* Right Actions: Quick Camera / Delete Docs + Completion Toggle */}
                   <div className="flex shrink-0 items-center gap-2">
+                    {record?.source === 'auto' && onDeleteDocsPrayer && (
+                      <motion.button
+                        type="button"
+                        aria-label={`Hapus ${item.label} dari Google Docs`}
+                        title={`Hapus ${item.label} dari Google Docs`}
+                        whileTap={{ scale: motionTokens.scale.press }}
+                        transition={springs.snappy}
+                        onClick={() =>
+                          handleRequestDeleteDocs(
+                            item.prayer,
+                            item.label,
+                            record.waktu
+                          )
+                        }
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] transition-colors hover:bg-[#dc2626] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--danger)]"
+                      >
+                        <Trash2 aria-hidden="true" className="h-4 w-4" />
+                      </motion.button>
+                    )}
+
                     {!checked && onOpenCamera && selectedDate === today && (
                       <motion.button
                         type="button"
@@ -766,6 +858,25 @@ export function SchedulePanel({
                     </button>
 
                     <div className="flex shrink-0 items-center gap-2">
+                      {record?.source === 'auto' && onDeleteDocsPrayer && (
+                        <motion.button
+                          type="button"
+                          aria-label={`Hapus ${displayLabel} dari Google Docs`}
+                          title={`Hapus ${displayLabel} dari Google Docs`}
+                          whileTap={{ scale: motionTokens.scale.press }}
+                          transition={springs.snappy}
+                          onClick={() =>
+                            handleRequestDeleteDocs(
+                              item.prayer,
+                              displayLabel,
+                              record.waktu
+                            )
+                          }
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] transition-colors hover:bg-[#dc2626] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--danger)]"
+                        >
+                          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                        </motion.button>
+                      )}
                       {!checked && onOpenCamera && selectedDate === today && (
                         <motion.button
                           type="button"
@@ -863,6 +974,19 @@ export function SchedulePanel({
           </section>
         </div>
       </div>
+
+      <DeleteDocsModal
+        target={deleteTarget}
+        deleting={deletingDocs}
+        error={deleteError}
+        onCancel={() => {
+          if (!deletingDocs) {
+            setDeleteTarget(null)
+            setDeleteError(null)
+          }
+        }}
+        onConfirm={() => void handleConfirmDeleteDocs()}
+      />
     </div>
   )
 }

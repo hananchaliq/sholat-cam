@@ -39,6 +39,12 @@ import {
   type ThemeId,
 } from './lib/themes'
 import { fetchDocsHistory, type PrayerHistoryMap } from './lib/historyService'
+import { deletePrayerFromDocs } from './lib/autoSubmitClient'
+import {
+  fetchDailyPrayerTimes,
+  type DailyPrayerTimes,
+} from './lib/prayerSchedule'
+import { getCurrentCoordinates } from './lib/locationService'
 import type { BatchPhotoItem } from './lib/batchAnalyzer'
 import { motionTokens, panelVariants, springs } from './lib/motionTokens'
 import type {
@@ -93,6 +99,9 @@ export function App() {
   )
 
   const [history, setHistory] = useState<PrayerHistoryMap>({})
+  const [todayDailyTimes, setTodayDailyTimes] = useState<DailyPrayerTimes | null>(
+    null
+  )
   const [syncingCloud, setSyncingCloud] = useState(false)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const toastTimerRef = useRef<number | null>(null)
@@ -171,6 +180,22 @@ export function App() {
   }, [refreshCloudHistory])
 
   useEffect(() => {
+    if (!unlocked) return
+    let active = true
+    const todayYmd = formatDateInput(new Date())
+    getCurrentCoordinates()
+      .catch(() => null)
+      .then((coords) => fetchDailyPrayerTimes(todayYmd, coords))
+      .then((times) => {
+        if (active) setTodayDailyTimes(times)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [unlocked])
+
+  useEffect(() => {
     const handler = (e: Event) => {
       e.preventDefault()
       setInstallPrompt(e as BeforeInstallPromptEvent)
@@ -205,6 +230,50 @@ export function App() {
     })
 
     window.setTimeout(() => void refreshCloudHistory(false), 2500)
+  }
+
+  const handleDeleteDocsPrayer = async (
+    dateStr: string,
+    prayer: PrayerType,
+    timeStr: string
+  ) => {
+    const canonical: PrayerType = prayer === "SHALAT JUM'AT" ? 'DZUHUR' : prayer
+    const result = await deletePrayerFromDocs({
+      tanggal: dateStr,
+      waktu: timeStr,
+      jenisIbadah: canonical,
+      workerConfig,
+    })
+
+    setHistory((prev) => {
+      const nextDay = { ...(prev[dateStr] ?? {}) }
+      delete nextDay[canonical]
+      delete nextDay[prayer]
+      if (canonical === 'DZUHUR') {
+        delete nextDay.DZUHUR
+        delete nextDay["SHALAT JUM'AT"]
+      }
+      const next: PrayerHistoryMap = { ...prev, [dateStr]: nextDay }
+      if (Object.keys(nextDay).length === 0) delete next[dateStr]
+      return next
+    })
+
+    setBatchItems((prev) =>
+      prev.map((item) => {
+        const itemCanonical: PrayerType =
+          item.jenisIbadah === "SHALAT JUM'AT" ? 'DZUHUR' : item.jenisIbadah
+        if (item.tanggal === dateStr && itemCanonical === canonical) {
+          return { ...item, sent: false, alreadySubmitted: false }
+        }
+        return item
+      })
+    )
+
+    showToast(
+      'success',
+      `Baris ${dateStr} dihapus dari tab ${result.tab} & nomor urut dirapikan`
+    )
+    window.setTimeout(() => void refreshCloudHistory(false), 600)
   }
 
   const handleChangeTheme = (next: ThemeId) => {
@@ -581,6 +650,7 @@ export function App() {
                         onTogglePrayer={(d, p, w, checked) =>
                           updatePrayerRecord(d, p, w, 'manual', checked)
                         }
+                        onDeleteDocsPrayer={handleDeleteDocsPrayer}
                       />
                     </motion.div>
                   )}
@@ -600,6 +670,8 @@ export function App() {
                         }
                         onCaptured={handleCameraCaptured}
                         onSwitchToGallery={() => setMode('gallery')}
+                        history={history}
+                        dailyTimes={todayDailyTimes}
                       />
                     </motion.div>
                   )}
