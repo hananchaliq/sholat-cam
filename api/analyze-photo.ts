@@ -13,6 +13,17 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const MAX_BASE64_LENGTH = 2_000_000 // ~1.5 MB binary
 
+export const CATATAN_PRESETS = [
+  'Berjamaah di Masjid',
+  'Berjamaah di Mushola',
+  'Sholat di Tempat Kerja',
+  'Sholat di Kos',
+  'Munfarid di Rumah',
+  'Tadarus Al-Quran',
+] as const
+
+export type CatatanPreset = (typeof CATATAN_PRESETS)[number]
+
 interface AnalyzeRequestBody {
   imageBase64?: string
   mimeType?: string
@@ -39,6 +50,71 @@ async function readJsonBody(req: IncomingMessage): Promise<AnalyzeRequestBody> {
 
   const raw = Buffer.concat(chunks).toString('utf8')
   return JSON.parse(raw) as AnalyzeRequestBody
+}
+
+function matchCatatanFromText(text: string): CatatanPreset | null {
+  const lower = text.toLowerCase().trim()
+  if (!lower) return null
+
+  const exact = CATATAN_PRESETS.find((p) => p.toLowerCase() === lower)
+  if (exact) return exact
+
+  if (/\b(tadarus|mengaji|ngaji|al[\s-]?qur'?an|mushaf)\b/i.test(lower)) {
+    return 'Tadarus Al-Quran'
+  }
+  if (/\b(mushol+a|musal+a|surau|langgar)\b/i.test(lower)) {
+    return 'Berjamaah di Mushola'
+  }
+  if (/\b(masjid|mesjid)\b/i.test(lower)) {
+    return 'Berjamaah di Masjid'
+  }
+  if (/\b(kos|kost|kosan|asrama|pondokan)\b/i.test(lower)) {
+    return 'Sholat di Kos'
+  }
+  if (
+    /\b(tempat\s*kerja|ditempat\s*kerja|kantor|office|perusahaan|bengkel|workshop|studio|toko|ruko|pkl|magang|kerja)\b|\b(?:pt|cv)\.?\s+/i.test(
+      lower
+    )
+  ) {
+    return 'Sholat di Tempat Kerja'
+  }
+  if (
+    /\b(munfarid|sendiri)\b|\brumah\b(?!\s+(?:sakit|makan|dinas|ibadah|tahanan|potong))/i.test(
+      lower
+    )
+  ) {
+    return 'Munfarid di Rumah'
+  }
+  return null
+}
+
+/**
+ * Normalizes AI's detected prayer situation into one of the 6 canonical catatan presets.
+ * Never blindly defaults to "Berjamaah di Masjid" when the situation is genuinely unknown.
+ */
+export function normalizeSuggestedCatatan(
+  rawCatatan?: string | null,
+  jenisIbadah?: string | null,
+  locationText?: string | null
+): CatatanPreset | null {
+  if (typeof rawCatatan === 'string' && rawCatatan.trim()) {
+    const matched = matchCatatanFromText(rawCatatan)
+    if (matched) return matched
+  }
+
+  if (typeof locationText === 'string' && locationText.trim()) {
+    const fromLocation = matchCatatanFromText(locationText)
+    if (fromLocation) return fromLocation
+  }
+
+  if (
+    typeof jenisIbadah === 'string' &&
+    jenisIbadah.toUpperCase().trim() === 'NGAJI BERSAMA'
+  ) {
+    return 'Tadarus Al-Quran'
+  }
+
+  return null
 }
 
 export default async function handler(
@@ -82,7 +158,7 @@ export default async function handler(
   }
 
   const prompt = `Analisis foto ini untuk laporan ibadah siswa sekolah.
-Periksa apakah foto ini memiliki watermark teks (seperti GPS Map Camera: tanggal, jam, alamat) dan apakah visualnya sesuai dokumentasi sholat/ibadah (sajadah, masjid, mushola, sarung/mukena, Al-Quran, dll).
+Periksa apakah foto ini memiliki watermark teks (seperti GPS Map Camera: tanggal, jam, alamat) dan amati visual lingkungan ruangan untuk menentukan dokumentasi sholat/ibadah serta tempat/situasinya.
 PENTING:
 1. Format tanggal pada watermark Indonesia selalu DD/MM/YYYY (Hari/Bulan/Tahun), BUKAN MM/DD/YYYY. Contoh: "03/12/2026" atau "Kamis, 03/12/2026" berarti 3 Desember 2026 -> "2026-12-03".
 2. Format jam HARUS 24 JAM ("HH:mm") yang PERSIS sesuai teks di gambar:
@@ -97,12 +173,21 @@ PENTING:
    - "DHUHA" (sholat pagi sekitar 06:00–11:10)
    - "NGAJI BERSAMA" (jika terlihat sedang membaca Al-Quran / tadarus / mengaji)
    - "TAHAJUD" (sholat malam sekitar 00:30–03:44)
+4. Tentukan "suggestedCatatan" berdasarkan SITUASI NYATA ruangan di foto DAN teks alamat/catatan di watermark (JANGAN asal mengisi "Berjamaah di Masjid" untuk semua foto!):
+   - "Berjamaah di Masjid": terlihat masjid luas, mihrab/mimbar, karpet saf panjang masjid, banyak jamaah, atau watermark menyebut "Masjid".
+   - "Berjamaah di Mushola": terlihat mushola kecil/langgar/ruang sholat umum bersama jamaah, atau watermark menyebut "Mushola"/"Surau".
+   - "Sholat di Tempat Kerja": terlihat ruang kantor, meja kerja/komputer, bengkel, lab, toko, studio, ruang PKL/magang, atau watermark menyebut kantor/PT/CV/perusahaan/tempat kerja.
+   - "Sholat di Kos": terlihat kamar kos/asrama (kasur/ranjang, lemari kecil, meja belajar di kamar sempit, sajadah di lantai kamar kos), atau watermark menyebut "Kos"/"Kost"/"Asrama".
+   - "Munfarid di Rumah": terlihat sholat sendiri di ruang tamu/keluarga/kamar rumah.
+   - "Tadarus Al-Quran": jika sedang membaca Al-Quran / mengaji / mushaf Al-Quran terbuka.
+   - Jika situasi/lokasi benar-benar tidak dapat dikenali dari visual maupun alamat watermark, isi null.
 Balas HANYA JSON valid tanpa markdown dengan struktur:
 {
   "isPrayerPhoto": boolean,
   "detectedDate": "YYYY-MM-DD" atau null jika tidak ada teks tanggal di gambar,
   "detectedTime": "HH:mm" (format 24 jam) atau null jika tidak ada teks jam di gambar,
   "jenisIbadah": salah satu dari ["SUBUH","DZUHUR","ASHAR","MAGHRIB","ISYA","DHUHA","NGAJI BERSAMA","TAHAJUD"] atau null,
+  "suggestedCatatan": salah satu dari ["Berjamaah di Masjid","Berjamaah di Mushola","Sholat di Tempat Kerja","Sholat di Kos","Munfarid di Rumah","Tadarus Al-Quran"] atau null,
   "locationText": string singkat lokasi dari watermark atau null,
   "reason": string singkat bahasa Indonesia (maksimal 12 kata)
 }`
@@ -148,11 +233,20 @@ Balas HANYA JSON valid tanpa markdown dengan struktur:
         .replace(/^```json\s*/i, '')
         .replace(/```$/i, '')
         .trim()
-      const parsed = JSON.parse(cleaned)
+      const parsed = JSON.parse(cleaned) as Record<string, unknown>
+
+      const suggestedCatatan = normalizeSuggestedCatatan(
+        typeof parsed.suggestedCatatan === 'string' ? parsed.suggestedCatatan : null,
+        typeof parsed.jenisIbadah === 'string' ? parsed.jenisIbadah : null,
+        typeof parsed.locationText === 'string' ? parsed.locationText : null
+      )
 
       sendJson(res, 200, {
         model,
-        result: parsed,
+        result: {
+          ...parsed,
+          suggestedCatatan,
+        },
       })
       return
     } catch {

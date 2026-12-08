@@ -64,4 +64,66 @@ describe('markDuplicatePrayers', () => {
     const result = markDuplicatePrayers(items)
     expect(result.map((r) => r.id)).toEqual(['oldest', 'middle', 'newest'])
   })
+
+  it('uses AI suggestedCatatan when detected instead of defaulting everything to Berjamaah di Masjid', () => {
+    const kosItem = buildBatchItemFromPhoto(
+      'kos',
+      makePhoto(new Date(2026, 11, 8, 12, 10)),
+      true,
+      {
+        model: 'gemini-flash-lite-latest',
+        result: {
+          isPrayerPhoto: true,
+          detectedDate: '2026-12-08',
+          detectedTime: '12:10',
+          jenisIbadah: 'DZUHUR',
+          suggestedCatatan: 'Sholat di Kos',
+          locationText: 'Kos Putra',
+          reason: 'Sajadah di kamar kos',
+        },
+      }
+    )
+    expect(kosItem.catatan).toBe('Sholat di Kos')
+    expect(kosItem.aiCatatanDetected).toBe(true)
+
+    const workItem = buildBatchItemFromPhoto(
+      'work',
+      makePhoto(new Date(2026, 11, 8, 15, 20)),
+      true,
+      {
+        model: 'gemini-flash-lite-latest',
+        result: {
+          isPrayerPhoto: true,
+          detectedDate: '2026-12-08',
+          detectedTime: '15:20',
+          jenisIbadah: 'ASHAR',
+          suggestedCatatan: 'Sholat di Tempat Kerja',
+          locationText: 'Kantor PKL',
+          reason: 'Sholat di ruang kerja',
+        },
+      }
+    )
+    expect(workItem.catatan).toBe('Sholat di Tempat Kerja')
+    expect(workItem.aiCatatanDetected).toBe(true)
+
+    const ngajiFallback = buildBatchItemFromPhoto(
+      'ngaji',
+      makePhoto(new Date(2026, 11, 8, 18, 30)),
+      true,
+      {
+        model: 'gemini-flash-lite-latest',
+        result: {
+          isPrayerPhoto: true,
+          detectedDate: '2026-12-08',
+          detectedTime: '18:30',
+          jenisIbadah: 'NGAJI BERSAMA',
+          suggestedCatatan: null,
+          locationText: null,
+          reason: 'Membaca Al-Quran',
+        },
+      }
+    )
+    expect(ngajiFallback.catatan).toBe('Tadarus Al-Quran')
+    expect(ngajiFallback.aiCatatanDetected).toBe(false)
+  })
 })

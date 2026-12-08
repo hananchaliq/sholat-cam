@@ -1,6 +1,7 @@
 import type { PrayerType, ProcessedPhoto } from '../types/ibadah'
 import { detectPrayerType, formatDateInput, formatTimeInput } from './prayerDetector'
 import { isPrayerRecorded, type PrayerHistoryMap } from './historyService'
+import { resolveInitialCatatan } from './catatanPresets'
 
 export interface BatchPhotoItem {
   id: string
@@ -8,6 +9,8 @@ export interface BatchPhotoItem {
   tanggal: string
   waktu: string
   jenisIbadah: PrayerType
+  catatan: string
+  aiCatatanDetected?: boolean
   detectionReason: string
   hasExifDate: boolean
   aiVerified: boolean | null
@@ -27,6 +30,7 @@ export interface AiAnalysisResponse {
     detectedDate: string | null
     detectedTime: string | null
     jenisIbadah: PrayerType | null
+    suggestedCatatan?: string | null
     locationText: string | null
     reason: string
   }
@@ -156,6 +160,10 @@ export function buildBatchItemFromPhoto(
   const rawPrayer = aiResult?.jenisIbadah ?? detected.prayer
   const jenisIbadah: PrayerType =
     rawPrayer === "SHALAT JUM'AT" ? 'DZUHUR' : rawPrayer
+  const { catatan, fromAi } = resolveInitialCatatan(
+    aiResult?.suggestedCatatan,
+    jenisIbadah
+  )
 
   return {
     id,
@@ -163,6 +171,8 @@ export function buildBatchItemFromPhoto(
     tanggal,
     waktu,
     jenisIbadah,
+    catatan,
+    aiCatatanDetected: fromAi,
     detectionReason: timeReadFailed
       ? 'Gagal membaca waktu dari gambar'
       : aiResult?.reason || detected.reason,

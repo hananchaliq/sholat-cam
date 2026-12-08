@@ -45,7 +45,11 @@ import {
   type DailyPrayerTimes,
 } from './lib/prayerSchedule'
 import { getCurrentCoordinates } from './lib/locationService'
-import type { BatchPhotoItem } from './lib/batchAnalyzer'
+import {
+  analyzePhotoWithAi,
+  type BatchPhotoItem,
+} from './lib/batchAnalyzer'
+import { resolveInitialCatatan } from './lib/catatanPresets'
 import { motionTokens, panelVariants, springs } from './lib/motionTokens'
 import type {
   FormEntryMapping,
@@ -128,6 +132,11 @@ export function App() {
   const [detectionReason, setDetectionReason] = useState(
     initialStamp.detected.reason
   )
+  const [catatan, setCatatan] = useState('Berjamaah di Masjid')
+  const [catatanFromAi, setCatatanFromAi] = useState(false)
+  const [analyzingCatatan, setAnalyzingCatatan] = useState(false)
+  const cameraAiSeqRef = useRef(0)
+  const catatanManualRef = useRef(false)
 
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null)
@@ -306,19 +315,46 @@ export function App() {
 
   const handleCameraCaptured = (processed: ProcessedPhoto) => {
     const detected = detectPrayerType(processed.capturedAt)
+    const canonicalPrayer: PrayerType =
+      detected.prayer === "SHALAT JUM'AT" ? 'DZUHUR' : detected.prayer
+    const initial = resolveInitialCatatan(null, canonicalPrayer)
+
     setActiveBatchId(null)
     setPhoto(processed)
     setHasExifDate(null)
     setTanggal(formatDateInput(processed.capturedAt))
     setWaktu(formatTimeInput(processed.capturedAt))
-    setJenisIbadah(
-      detected.prayer === "SHALAT JUM'AT" ? 'DZUHUR' : detected.prayer
-    )
+    setJenisIbadah(canonicalPrayer)
     setDetectionReason(detected.reason)
+    setCatatan(initial.catatan)
+    setCatatanFromAi(false)
+    catatanManualRef.current = false
     setMode('submit')
+
+    // Analyze camera photo situation in the background ONLY for suggestedCatatan
+    // (never overwrites the user's real-time camera clock / missing-prayer template time).
+    const seq = ++cameraAiSeqRef.current
+    setAnalyzingCatatan(true)
+    void analyzePhotoWithAi(processed.dataUrl)
+      .then((aiRes) => {
+        if (cameraAiSeqRef.current !== seq) return
+        const suggested = aiRes?.result?.suggestedCatatan?.trim()
+        if (suggested && !catatanManualRef.current) {
+          setCatatan(suggested)
+          setCatatanFromAi(true)
+        }
+      })
+      .finally(() => {
+        if (cameraAiSeqRef.current === seq) {
+          setAnalyzingCatatan(false)
+        }
+      })
   }
 
   const handleSelectBatchItem = (item: BatchPhotoItem) => {
+    cameraAiSeqRef.current += 1
+    setAnalyzingCatatan(false)
+    catatanManualRef.current = false
     setActiveBatchId(item.id)
     setPhoto(item.photo)
     setHasExifDate(item.hasExifDate)
@@ -327,8 +363,44 @@ export function App() {
     setJenisIbadah(
       item.jenisIbadah === "SHALAT JUM'AT" ? 'DZUHUR' : item.jenisIbadah
     )
+    setCatatan(item.catatan)
+    setCatatanFromAi(Boolean(item.aiCatatanDetected))
     setDetectionReason(item.aiReason || item.detectionReason)
     setMode('submit')
+  }
+
+  const handleChangeSubmitCatatan = (nextCatatan: string) => {
+    cameraAiSeqRef.current += 1
+    setAnalyzingCatatan(false)
+    catatanManualRef.current = true
+    setCatatan(nextCatatan)
+    setCatatanFromAi(false)
+    if (activeBatchId) {
+      setBatchItems((prev) =>
+        prev.map((item) =>
+          item.id === activeBatchId
+            ? { ...item, catatan: nextCatatan, aiCatatanDetected: false }
+            : item
+        )
+      )
+    }
+  }
+
+  const handleUpdateBatchItems = (nextItems: BatchPhotoItem[]) => {
+    setBatchItems(nextItems)
+    if (activeBatchId) {
+      const updatedActive = nextItems.find((item) => item.id === activeBatchId)
+      if (updatedActive) {
+        setCatatan(updatedActive.catatan)
+        setCatatanFromAi(Boolean(updatedActive.aiCatatanDetected))
+      }
+    }
+  }
+
+  const handleLockPendingCatatanAi = () => {
+    cameraAiSeqRef.current += 1
+    setAnalyzingCatatan(false)
+    catatanManualRef.current = true
   }
 
   const handleMarkBatchSent = (id: string) => {
@@ -689,7 +761,7 @@ export function App() {
                         workerConfig={workerConfig}
                         history={history}
                         batchItems={batchItems}
-                        onUpdateBatch={setBatchItems}
+                        onUpdateBatch={handleUpdateBatchItems}
                         onHistoryLoaded={setHistory}
                         onSelectForSubmit={handleSelectBatchItem}
                         onRecordSubmitted={(d, p, w, src) =>
@@ -718,6 +790,11 @@ export function App() {
                         onChangeWaktu={handleTimeManualChange}
                         jenisIbadah={jenisIbadah}
                         onChangeJenisIbadah={setJenisIbadah}
+                        catatan={catatan}
+                        onChangeCatatan={handleChangeSubmitCatatan}
+                        onBeforeSubmit={handleLockPendingCatatanAi}
+                        catatanFromAi={catatanFromAi}
+                        analyzingCatatan={analyzingCatatan}
                         detectionReason={detectionReason}
                         hasExifDate={hasExifDate}
                         mapping={mapping}

@@ -24,6 +24,7 @@ import {
 } from '../types/ibadah'
 import { formatSubmissionSummary } from '../lib/googleFormHelper'
 import { submitPrayerAutomatically } from '../lib/autoSubmitClient'
+import { CATATAN_PRESETS } from '../lib/catatanPresets'
 import { isPrayerRecorded, type PrayerHistoryMap } from '../lib/historyService'
 import { motionTokens, springs } from '../lib/motionTokens'
 import { PhotoLightbox } from './PhotoLightbox'
@@ -38,6 +39,11 @@ interface SubmissionSheetProps {
   onChangeWaktu: (val: string) => void
   jenisIbadah: PrayerType
   onChangeJenisIbadah: (val: PrayerType) => void
+  catatan: string
+  onChangeCatatan: (val: string) => void
+  onBeforeSubmit?: () => void
+  catatanFromAi?: boolean
+  analyzingCatatan?: boolean
   detectionReason: string
   hasExifDate: boolean | null
   mapping: FormEntryMapping
@@ -67,12 +73,6 @@ const DOCS_TAB_ITEMS: Array<{ value: PrayerType; label: string; tabName: string 
   { value: 'NGAJI BERSAMA', label: 'Mengaji', tabName: 'MENGAJI' },
   { value: 'TAHAJUD', label: 'Tahajjud', tabName: 'TAHAJJUD' },
 ]
-const CATATAN_PRESETS = [
-  'Berjamaah di Masjid',
-  'Berjamaah di Mushola',
-  'Munfarid di Rumah',
-  'Tadarus Al-Quran',
-] as const
 
 export function SubmissionSheet({
   photo,
@@ -84,6 +84,11 @@ export function SubmissionSheet({
   onChangeWaktu,
   jenisIbadah,
   onChangeJenisIbadah,
+  catatan,
+  onChangeCatatan,
+  onBeforeSubmit,
+  catatanFromAi = false,
+  analyzingCatatan = false,
   detectionReason,
   hasExifDate,
   mapping: _mapping,
@@ -100,7 +105,6 @@ export function SubmissionSheet({
   const [copied, setCopied] = useState(false)
   const [photoSaved, setPhotoSaved] = useState(false)
   const [lightboxOpen, setLightboxOpen] = useState(false)
-  const [catatan, setCatatan] = useState('Berjamaah di Masjid')
   const [autoSubmitting, setAutoSubmitting] = useState(false)
   const [autoStatus, setAutoStatus] = useState<{
     type: 'success' | 'error'
@@ -205,6 +209,7 @@ export function SubmissionSheet({
   const handleAutoSubmit = async () => {
     if (autoSubmitting) return
 
+    onBeforeSubmit?.()
     setAutoSubmitting(true)
     setAutoStatus(null)
     try {
@@ -359,12 +364,25 @@ export function SubmissionSheet({
           </div>
 
           <div className="space-y-2">
-            <label
-              htmlFor="submit-catatan-input"
-              className="block text-xs font-semibold text-[var(--text-muted)]"
-            >
-              Catatan Kolom Docs
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="submit-catatan-input"
+                className="block text-xs font-semibold text-[var(--text-muted)]"
+              >
+                Catatan Kolom Docs
+              </label>
+              {analyzingCatatan ? (
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--text-muted)]">
+                  <RefreshCw aria-hidden="true" className="h-3 w-3 animate-spin text-[var(--accent)]" />
+                  <span>AI membaca situasi lokasi...</span>
+                </span>
+              ) : catatanFromAi ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--accent)]">
+                  <Sparkles aria-hidden="true" className="h-3 w-3" />
+                  <span>Terdeteksi AI</span>
+                </span>
+              ) : null}
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {CATATAN_PRESETS.map((preset) => {
                 const active = catatan === preset
@@ -373,8 +391,8 @@ export function SubmissionSheet({
                     key={preset}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setCatatan(preset)}
-                    className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
+                    onClick={() => onChangeCatatan(preset)}
+                    className={`min-h-[34px] cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
                       active
                         ? 'border-[var(--accent-ring)] bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -389,8 +407,8 @@ export function SubmissionSheet({
               id="submit-catatan-input"
               type="text"
               value={catatan}
-              onChange={(e) => setCatatan(e.target.value)}
-              placeholder="Contoh: Berjamaah di Masjid"
+              onChange={(e) => onChangeCatatan(e.target.value)}
+              placeholder="Contoh: Sholat di Tempat Kerja / Sholat di Kos"
               className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
             />
           </div>

@@ -32,6 +32,7 @@ import {
   type BatchPhotoItem,
 } from '../lib/batchAnalyzer'
 import { submitPrayerAutomatically } from '../lib/autoSubmitClient'
+import { CATATAN_PRESETS } from '../lib/catatanPresets'
 import { fetchDocsHistory, type PrayerHistoryMap } from '../lib/historyService'
 import { listItemExit, motionTokens, springs } from '../lib/motionTokens'
 import { PhotoLightbox } from './PhotoLightbox'
@@ -233,11 +234,19 @@ export function GalleryPicker({
 
   const handleUpdateItem = (
     id: string,
-    patch: Partial<Pick<BatchPhotoItem, 'jenisIbadah' | 'tanggal' | 'waktu'>>
+    patch: Partial<Pick<BatchPhotoItem, 'jenisIbadah' | 'tanggal' | 'waktu' | 'catatan'>>
   ) => {
-    const updated = batchItems.map((it) =>
-      it.id === id ? { ...it, ...patch, timeReadFailed: false } : it
-    )
+    const updated = batchItems.map((it) => {
+      if (it.id !== id) return it
+      const clearAiFlag = patch.catatan !== undefined ? { aiCatatanDetected: false } : {}
+      const clearTimeFail =
+        patch.tanggal !== undefined ||
+        patch.waktu !== undefined ||
+        patch.jenisIbadah !== undefined
+          ? { timeReadFailed: false }
+          : {}
+      return { ...it, ...patch, ...clearAiFlag, ...clearTimeFail }
+    })
     onUpdateBatch(markDuplicatePrayers(updated, effectiveDocsHistory))
   }
 
@@ -272,6 +281,7 @@ export function GalleryPicker({
           tanggal: target.tanggal,
           waktu: target.waktu,
           jenisIbadah: target.jenisIbadah,
+          catatan: target.catatan.trim() || 'Berjamaah di Masjid',
           photoDataUrl: target.photo.dataUrl,
           fileName: target.photo.fileName,
           workerConfig,
@@ -629,6 +639,37 @@ export function GalleryPicker({
                           }
                           className="font-mono-nums min-h-[34px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 text-[11px] font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                         />
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {item.aiCatatanDetected && (
+                          <span
+                            title="Catatan situasi terdeteksi otomatis oleh AI"
+                            className="inline-flex h-[32px] shrink-0 items-center gap-1 rounded-lg border border-[var(--accent-ring)] bg-[var(--accent-soft)] px-2 text-[10px] font-bold text-[var(--accent)]"
+                          >
+                            <Sparkles aria-hidden="true" className="h-3 w-3" />
+                            <span>AI</span>
+                          </span>
+                        )}
+                        <select
+                          aria-label="Catatan lokasi sholat"
+                          value={item.catatan}
+                          onChange={(e) =>
+                            handleUpdateItem(item.id, { catatan: e.target.value })
+                          }
+                          className="h-[32px] min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 py-0 text-[11px] font-medium leading-normal text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                        >
+                          {!CATATAN_PRESETS.includes(
+                            item.catatan as (typeof CATATAN_PRESETS)[number]
+                          ) && (
+                            <option value={item.catatan}>{item.catatan}</option>
+                          )}
+                          {CATATAN_PRESETS.map((preset) => (
+                            <option key={preset} value={preset}>
+                              {preset}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
