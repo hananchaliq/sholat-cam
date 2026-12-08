@@ -210,7 +210,7 @@ export async function renderPhotoWithWatermark(
 
   // Top-left combined pill: SholatCam icon + sholat.naan.my.id
   const siteFontSize = Math.max(11, Math.round(canvas.width * 0.022))
-  ctx.font = `600 ${siteFontSize}px "Plus Jakarta Sans", sans-serif`
+  ctx.font = `600 ${siteFontSize}px "DM Sans", "Outfit", -apple-system, sans-serif`
   const siteText = 'sholat.naan.my.id'
   const iconSize = Math.round(siteFontSize * 1.9)
   const pillPad = Math.round(pad * 0.4)
@@ -252,7 +252,7 @@ export async function renderPhotoWithWatermark(
   ctx.shadowColor = 'rgba(0, 0, 0, 0.78)'
   ctx.shadowBlur = 6
   ctx.shadowOffsetY = 1
-  ctx.font = `600 ${siteFontSize}px "Plus Jakarta Sans", sans-serif`
+  ctx.font = `600 ${siteFontSize}px "DM Sans", "Outfit", -apple-system, sans-serif`
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
   ctx.fillText(
@@ -283,7 +283,7 @@ export async function renderPhotoWithWatermark(
   ctx.shadowColor = 'rgba(0, 0, 0, 0.78)'
   ctx.shadowBlur = 6
   ctx.shadowOffsetY = 1
-  ctx.font = `600 ${badgeFontSize}px "Plus Jakarta Sans", sans-serif`
+  ctx.font = `600 ${badgeFontSize}px "DM Sans", "Outfit", -apple-system, sans-serif`
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'center'
   ctx.fillText('GPS Map Hanan', badgeX + badgeW / 2, badgeY + badgeH / 2)
@@ -369,7 +369,7 @@ export async function renderPhotoWithWatermark(
   }
 
   if (!drewMap) {
-    ctx.fillStyle = '#1C2822'
+    ctx.fillStyle = '#141A26'
     ctx.fillRect(mapX, mapY, mapSize, mapSize)
     ctx.strokeStyle = 'rgba(255,255,255,0.14)'
     ctx.lineWidth = 1
@@ -429,7 +429,7 @@ export async function renderPhotoWithWatermark(
   let cursorY = bottomY + Math.round(pad * 0.65)
 
   ctx.fillStyle = '#FFFFFF'
-  ctx.font = `700 ${titleSize}px "Plus Jakarta Sans", sans-serif`
+  ctx.font = `700 ${titleSize}px "DM Sans", "Outfit", -apple-system, sans-serif`
   const titleLines = wrapTextLines(ctx, `${regionText} 🇮🇩`, textMaxW, 2)
   for (const line of titleLines) {
     ctx.fillText(line, textX, cursorY)
@@ -439,7 +439,7 @@ export async function renderPhotoWithWatermark(
   cursorY += bodySize * 0.25
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.96)'
-  ctx.font = `500 ${bodySize}px "Plus Jakarta Sans", sans-serif`
+  ctx.font = `500 ${bodySize}px "DM Sans", "Outfit", -apple-system, sans-serif`
   const addrLines = wrapTextLines(ctx, addressText, textMaxW, 2)
   for (const line of addrLines) {
     ctx.fillText(line, textX, cursorY)

@@ -595,6 +595,9 @@ export function App() {
                     >
                       <CameraViewfinder
                         note={profile.customNote}
+                        onChangeNote={(nextNote) =>
+                          handleUpdateProfile({ ...profile, customNote: nextNote })
+                        }
                         onCaptured={handleCameraCaptured}
                         onSwitchToGallery={() => setMode('gallery')}
                       />

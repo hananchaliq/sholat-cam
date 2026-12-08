@@ -3,10 +3,14 @@ import { AnimatePresence, motion } from 'motion/react'
 import {
   AlertCircle,
   Camera,
+  Clock,
   Image as ImageIcon,
   MapPin,
   RefreshCw,
+  RotateCcw,
+  Smartphone,
   SwitchCamera,
+  Tag,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
@@ -16,19 +20,36 @@ import {
   latLngToTile,
   reverseGeocode,
 } from '../lib/locationService'
-import { formatWatermarkTimestamp } from '../lib/prayerDetector'
+import {
+  detectPrayerType,
+  formatDateInput,
+  formatTimeInput,
+  formatWatermarkTimestamp,
+} from '../lib/prayerDetector'
+import {
+  DEFAULT_CAMERA_CLOCK,
+  applyCustomDate,
+  applyCustomTime,
+  formatClockWithSeconds,
+  getEffectiveCameraTime,
+  nudgeCameraClock,
+  setSyncToPhone,
+  type CameraClockState,
+} from '../lib/cameraClock'
 import { renderPhotoWithWatermark } from '../lib/watermarkRenderer'
 import { compressCanvasToMaxBytes } from '../lib/imageCompressor'
 import { motionTokens, springs } from '../lib/motionTokens'
 
 interface CameraViewfinderProps {
   note: string
+  onChangeNote?: (nextNote: string) => void
   onCaptured: (photo: ProcessedPhoto) => void
   onSwitchToGallery: () => void
 }
 
 const ZOOM_PRESETS = [0.5, 1, 1.5, 2, 3] as const
 const ASPECT_OPTIONS = ['1:1', '3:4', '9:16'] as const
+const NUDGE_MINUTES = [-5, -1, 1, 5] as const
 type AspectRatioOption = (typeof ASPECT_OPTIONS)[number]
 const ASPECT_STORAGE_KEY = 'sholatcam_aspect_ratio_v1'
 
@@ -44,6 +65,7 @@ function loadSavedAspectRatio(): AspectRatioOption {
 
 export function CameraViewfinder({
   note,
+  onChangeNote,
   onCaptured,
   onSwitchToGallery,
 }: CameraViewfinderProps) {
@@ -73,11 +95,65 @@ export function CameraViewfinder({
   const [locLoading, setLocLoading] = useState(false)
   const [locError, setLocError] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
+  const [clockState, setClockState] = useState<CameraClockState>(DEFAULT_CAMERA_CLOCK)
+  const [draftDate, setDraftDate] = useState<string | null>(null)
+  const [draftTime, setDraftTime] = useState<string | null>(null)
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(id)
   }, [])
+
+  const effectiveTime = getEffectiveCameraTime(now, clockState)
+  const detectedPrayer = detectPrayerType(effectiveTime)
+  const detectedPrayerLabel =
+    detectedPrayer.prayer === "SHALAT JUM'AT" || detectedPrayer.prayer === 'DZUHUR'
+      ? 'DHUHUR&JUMAT'
+      : detectedPrayer.prayer === 'NGAJI BERSAMA'
+        ? 'MENGAJI'
+        : detectedPrayer.prayer === 'TAHAJUD'
+          ? 'TAHAJJUD'
+          : detectedPrayer.prayer === 'MAGHRIB'
+            ? 'MAGRIB'
+            : detectedPrayer.prayer
+
+  const handleToggleSyncToPhone = () => {
+    const currentNow = new Date()
+    setNow(currentNow)
+    setDraftDate(null)
+    setDraftTime(null)
+    setClockState((prev) => setSyncToPhone(prev, !prev.syncToPhone))
+  }
+
+  const handleCustomDateChange = (dateStr: string) => {
+    setDraftDate(dateStr)
+    const currentNow = new Date()
+    setNow(currentNow)
+    setClockState((prev) => applyCustomDate(currentNow, prev, dateStr))
+  }
+
+  const handleCustomTimeChange = (timeStr: string) => {
+    setDraftTime(timeStr)
+    const currentNow = new Date()
+    setNow(currentNow)
+    setClockState((prev) => applyCustomTime(currentNow, prev, timeStr))
+  }
+
+  const handleNudgeMinutes = (delta: number) => {
+    const currentNow = new Date()
+    setNow(currentNow)
+    setDraftDate(null)
+    setDraftTime(null)
+    setClockState((prev) => nudgeCameraClock(prev, delta))
+  }
+
+  const handleResetToPhoneNow = () => {
+    const currentNow = new Date()
+    setNow(currentNow)
+    setDraftDate(null)
+    setDraftTime(null)
+    setClockState(DEFAULT_CAMERA_CLOCK)
+  }
 
   const fetchLocation = useCallback(async () => {
     setLocLoading(true)
@@ -272,7 +348,8 @@ export function CameraViewfinder({
     window.setTimeout(() => setFlashVisible(false), 180)
 
     try {
-      const capturedAt = new Date()
+      // Use the real-time camera clock (phone time when synced, or running custom clock when manual)
+      const capturedAt = getEffectiveCameraTime(new Date(), clockState)
       const watermarkedCanvas = await renderPhotoWithWatermark(video, {
         location,
         capturedAt,
@@ -331,7 +408,9 @@ export function CameraViewfinder({
           <div className="flex h-full flex-col items-center justify-center gap-3.5 p-6 text-center">
             <AlertCircle className="h-9 w-9 text-amber-400" />
             <div className="space-y-1">
-              <p className="font-display text-base font-bold tracking-[-0.015em] text-white">Kamera belum aktif</p>
+              <p className="font-display text-base font-bold tracking-[-0.015em] text-white">
+                Kamera belum aktif
+              </p>
               <p className="max-w-xs text-xs text-slate-300">{cameraError}</p>
             </div>
             <div className="mt-1 flex flex-wrap justify-center gap-2">
@@ -356,30 +435,39 @@ export function CameraViewfinder({
 
         {/* Top HUD inside viewfinder */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => void fetchLocation()}
-            className="pointer-events-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/75"
-          >
-            <MapPin
-              className={`h-3.5 w-3.5 ${
-                location
-                  ? 'text-emerald-400'
-                  : locError
-                    ? 'text-amber-400'
-                    : 'text-slate-300'
-              }`}
-            />
-            <span>
-              {locLoading
-                ? 'Mengunci GPS...'
-                : location
-                  ? locAccuracy !== null
-                    ? `GPS ±${locAccuracy}m`
-                    : 'GPS Aktif'
-                  : 'Refresh GPS'}
-            </span>
-          </button>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void fetchLocation()}
+              className="pointer-events-auto inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/75"
+            >
+              <MapPin
+                className={`h-3.5 w-3.5 ${
+                  location
+                    ? 'text-emerald-400'
+                    : locError
+                      ? 'text-amber-400'
+                      : 'text-slate-300'
+                }`}
+              />
+              <span>
+                {locLoading
+                  ? 'Mengunci GPS...'
+                  : location
+                    ? locAccuracy !== null
+                      ? `GPS ±${locAccuracy}m`
+                      : 'GPS Aktif'
+                    : 'Refresh GPS'}
+              </span>
+            </button>
+
+            {!clockState.syncToPhone && (
+              <span className="font-mono-nums inline-flex min-h-[32px] items-center gap-1 rounded-full border border-amber-300/40 bg-amber-500/25 px-2.5 text-[10.5px] font-bold text-amber-100 backdrop-blur-md">
+                <Clock aria-hidden="true" className="h-3 w-3" />
+                <span>{formatClockWithSeconds(effectiveTime)}</span>
+              </span>
+            )}
+          </div>
 
           <button
             type="button"
@@ -390,7 +478,7 @@ export function CameraViewfinder({
                 prev === 'environment' ? 'user' : 'environment'
               )
             }}
-            className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white backdrop-blur-md transition-colors hover:bg-black/75"
+            className="pointer-events-auto flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/60 text-white backdrop-blur-md transition-colors hover:bg-black/75"
           >
             <SwitchCamera className="h-4 w-4" />
           </button>
@@ -427,7 +515,7 @@ export function CameraViewfinder({
 
         {/* Zoom Quick Pills inside viewfinder */}
         {!cameraError && (
-          <div className="absolute inset-x-0 bottom-[126px] flex justify-center">
+          <div className="absolute inset-x-0 bottom-[148px] flex justify-center sm:bottom-[136px]">
             <div className="inline-flex items-center gap-0.5 rounded-full border border-white/15 bg-black/65 p-1 backdrop-blur-md">
               {ZOOM_PRESETS.map((preset) => {
                 const active = Math.abs(zoom - preset) < 0.1
@@ -538,7 +626,7 @@ export function CameraViewfinder({
                     : 'Lat -, Long -'}
                 </p>
                 <p className="font-mono-nums text-[9.5px] text-white/95">
-                  {formatWatermarkTimestamp(now)}
+                  {formatWatermarkTimestamp(effectiveTime)}
                 </p>
                 <p className="truncate text-[9.5px] text-white/90">
                   Note : {note || 'Captured by GPS Map Hanan'}
@@ -563,7 +651,7 @@ export function CameraViewfinder({
         </AnimatePresence>
       </div>
 
-      {/* Right Column (Desktop) / Bottom Stack (Mobile): Hardware Controls */}
+      {/* Right Column (Desktop) / Bottom Stack (Mobile): Hardware & Real-Time Clock Controls */}
       <div className="flex flex-col gap-3">
         {/* Desktop Aspect Ratio & Telemetry Card */}
         <div className="ios-group hidden flex-col gap-3 p-4 lg:flex">
@@ -626,7 +714,7 @@ export function CameraViewfinder({
               onClick={() =>
                 setZoom((z) => Math.max(0.5, Number((z - 0.5).toFixed(1))))
               }
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
             >
               <ZoomOut className="h-4 w-4" />
             </button>
@@ -646,7 +734,7 @@ export function CameraViewfinder({
               onClick={() =>
                 setZoom((z) => Math.min(4, Number((z + 0.5).toFixed(1))))
               }
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
             >
               <ZoomIn className="h-4 w-4" />
             </button>
@@ -687,18 +775,195 @@ export function CameraViewfinder({
             </span>
           </motion.button>
 
-          <div className="w-[88px] text-right">
-            <span className="font-mono-nums text-xs font-bold text-[var(--text-primary)]">
-              {now.toLocaleTimeString('id-ID', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
+          <div className="w-[96px] text-right">
+            <span className="font-mono-nums block text-xs font-bold text-[var(--text-primary)]">
+              {formatClockWithSeconds(effectiveTime)}
             </span>
-            <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
-              Auto ≤ 1 MB
+            <p
+              className={`text-[10.5px] font-semibold ${
+                clockState.syncToPhone
+                  ? 'text-[var(--success)]'
+                  : 'text-[var(--accent)]'
+              }`}
+            >
+              {clockState.syncToPhone ? 'Sinkron HP' : 'Custom Live'}
             </p>
           </div>
         </div>
+
+        {/* Bottom Panel: Real-Time Camera Clock & Watermark Settings */}
+        <section
+          aria-label="Pengaturan waktu dan watermark kamera"
+          className="ios-group divide-y divide-[var(--separator)]"
+        >
+          {/* Row 1: Sync to Phone Toggle (Default ON) */}
+          <div className="flex items-center justify-between gap-3 p-4">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <div
+                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                  clockState.syncToPhone
+                    ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                    : 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                }`}
+              >
+                {clockState.syncToPhone ? (
+                  <Smartphone aria-hidden="true" className="h-4 w-4" />
+                ) : (
+                  <Clock aria-hidden="true" className="h-4 w-4" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h2
+                    id="cam-sync-clock-label"
+                    className="font-display text-[13.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]"
+                  >
+                    Sinkron Waktu HP
+                  </h2>
+                  <span className="font-mono-nums rounded-md bg-[var(--bg-fill)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-primary)]">
+                    {formatClockWithSeconds(effectiveTime)}
+                  </span>
+                </div>
+                <p
+                  id="cam-sync-clock-desc"
+                  className="mt-0.5 text-[11px] leading-snug text-[var(--text-muted)]"
+                >
+                  {clockState.syncToPhone
+                    ? 'Otomatis ikut jam iPhone/HP. Matikan untuk atur waktu manual.'
+                    : 'Mode custom aktif · jam berjalan real-time & ikut ke watermark.'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={clockState.syncToPhone}
+              aria-labelledby="cam-sync-clock-label"
+              aria-describedby="cam-sync-clock-desc"
+              onClick={handleToggleSyncToPhone}
+              className="inline-flex min-h-[44px] min-w-[48px] shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              <span
+                className={`relative inline-flex h-7 w-12 items-center rounded-full p-0.5 transition-colors duration-150 ${
+                  clockState.syncToPhone
+                    ? 'bg-[var(--success)]'
+                    : 'bg-[var(--bg-elevated)] ring-1 ring-[var(--border-strong)]'
+                }`}
+              >
+                <motion.span
+                  layout
+                  transition={springs.snappy}
+                  className={`h-6 w-6 rounded-full bg-white shadow-sm ${
+                    clockState.syncToPhone ? 'ml-auto' : 'mr-auto'
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
+
+          {/* Row 2: Custom Date & Real-Time Clock Controls (Expanded when Sync OFF) */}
+          <AnimatePresence initial={false}>
+            {!clockState.syncToPhone && (
+              <motion.div
+                key="custom-clock-controls"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={springs.smooth}
+                className="overflow-hidden"
+              >
+                <div className="space-y-3 p-4">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                        Tanggal Watermark
+                      </span>
+                      <input
+                        type="date"
+                        aria-label="Tanggal watermark kamera"
+                        value={draftDate ?? formatDateInput(effectiveTime)}
+                        onFocus={() => setDraftDate(formatDateInput(effectiveTime))}
+                        onBlur={() => setDraftDate(null)}
+                        onChange={(e) => handleCustomDateChange(e.target.value)}
+                        className="font-mono-nums min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                      />
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                        Jam Real-time (24 Jam)
+                      </span>
+                      <input
+                        type="time"
+                        aria-label="Jam real-time watermark kamera"
+                        value={draftTime ?? formatTimeInput(effectiveTime)}
+                        onFocus={() => setDraftTime(formatTimeInput(effectiveTime))}
+                        onBlur={() => setDraftTime(null)}
+                        onChange={(e) => handleCustomTimeChange(e.target.value)}
+                        className="font-mono-nums min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Quick Minute Nudge + Reset to Phone Clock */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {NUDGE_MINUTES.map((delta) => (
+                        <button
+                          key={delta}
+                          type="button"
+                          onClick={() => handleNudgeMinutes(delta)}
+                          className="font-mono-nums min-h-[44px] min-w-[44px] cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 text-[11px] font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-fill)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                        >
+                          {delta > 0 ? `+${delta}m` : `${delta}m`}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleResetToPhoneNow}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--bg-fill)] px-3 text-[11.5px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-fill-active)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                    >
+                      <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+                      <span>Ikut HP</span>
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Row 3: Live Watermark Preview Strip & Editable Note */}
+          <div className="space-y-2.5 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="font-mono-nums truncate text-[11px] font-medium text-[var(--text-secondary)]">
+                {formatWatermarkTimestamp(effectiveTime)}
+              </span>
+              <span className="font-display rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                Tab: {detectedPrayerLabel}
+              </span>
+            </div>
+
+            {onChangeNote && (
+              <div className="flex items-center gap-2">
+                <Tag
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
+                />
+                <input
+                  type="text"
+                  aria-label="Catatan watermark foto kamera"
+                  value={note}
+                  onChange={(e) => onChangeNote(e.target.value)}
+                  placeholder="Captured by GPS Map Hanan"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                />
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   )
